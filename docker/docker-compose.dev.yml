@@ -1,0 +1,20 @@
+# create -  docker compose -f docker/docker-compose.dev.yml up -d 
+version: "3.8"
+
+name: shared-pg
+
+services:
+  db:
+    image: postgres:16
+    container_name: shared-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
