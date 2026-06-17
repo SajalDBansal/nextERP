@@ -1,4 +1,5 @@
 enum UserStatus {
+  PENDING
   ACTIVE
   INVITED
   SUSPENDED
