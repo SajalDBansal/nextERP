@@ -1,0 +1,66 @@
+model PurchaseOrder {
+  id            String         @id @default(cuid())
+  firmId        String
+  partyId       String
+  orderNo       String
+  status        DocumentStatus @default(DRAFT)
+  orderDate     DateTime       @default(now())
+  expectedDate  DateTime?
+  subtotal      Decimal        @default(0) @db.Decimal(18, 4)
+  taxTotal      Decimal        @default(0) @db.Decimal(18, 4)
+  discountTotal Decimal        @default(0) @db.Decimal(18, 4)
+  grandTotal    Decimal        @default(0) @db.Decimal(18, 4)
+  notes         String?
+  createdById   String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  firm      Firm                @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  party     Party               @relation(fields: [partyId], references: [id])
+  createdBy FirmMember?         @relation("PurchaseOrderCreatedBy", fields: [createdById], references: [id])
+  items     PurchaseOrderItem[]
+  bills     PurchaseBill[]
+
+  @@unique([firmId, orderNo])
+  @@index([firmId, status])
+  @@index([partyId])
+  @@index([createdById])
+}
+
+model PurchaseBill {
+  id              String        @id @default(cuid())
+  firmId          String
+  partyId         String
+  purchaseOrderId String?
+  journalEntryId  String?
+  billNo          String
+  supplierBillNo  String?
+  status          InvoiceStatus @default(DRAFT)
+  billDate        DateTime      @default(now())
+  dueDate         DateTime?
+  subtotal        Decimal       @default(0) @db.Decimal(18, 4)
+  taxTotal        Decimal       @default(0) @db.Decimal(18, 4)
+  discountTotal   Decimal       @default(0) @db.Decimal(18, 4)
+  shippingTotal   Decimal       @default(0) @db.Decimal(18, 4)
+  grandTotal      Decimal       @default(0) @db.Decimal(18, 4)
+  balanceDue      Decimal       @default(0) @db.Decimal(18, 4)
+  notes           String?
+  createdById     String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  firm          Firm                @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  party         Party               @relation(fields: [partyId], references: [id])
+  purchaseOrder PurchaseOrder?      @relation(fields: [purchaseOrderId], references: [id])
+  journalEntry  JournalEntry?       @relation("PurchaseBillJournalEntry", fields: [journalEntryId], references: [id])
+  createdBy     FirmMember?         @relation("PurchaseBillCreatedBy", fields: [createdById], references: [id])
+  items         PurchaseBillItem[]
+  discounts     Discount[]
+  payments      PaymentAllocation[]
+
+  @@unique([firmId, billNo])
+  @@index([firmId, status])
+  @@index([partyId])
+  @@index([purchaseOrderId])
+  @@index([journalEntryId])
+}

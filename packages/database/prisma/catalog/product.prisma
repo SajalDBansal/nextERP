@@ -1,0 +1,76 @@
+model Product {
+  id                 String        @id @default(cuid())
+  firmId             String
+  categoryId         String?
+  unitId             String
+  taxRateId          String?
+  sku                String
+  name               String
+  description        String?
+  type               ProductType   @default(STOCKED)
+  status             ProductStatus @default(ACTIVE)
+  barcode            String?
+  hsnCode            String?
+  trackLots          Boolean       @default(false)
+  allowNegativeStock Boolean       @default(false)
+  reorderLevel       Decimal?      @db.Decimal(18, 4)
+  reorderQuantity    Decimal?      @db.Decimal(18, 4)
+  defaultCost        Decimal?      @db.Decimal(18, 4)
+  defaultPrice       Decimal?      @db.Decimal(18, 4)
+  inventoryAccountId String?
+  incomeAccountId    String?
+  expenseAccountId   String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  firm                Firm                 @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  category            ProductCategory?     @relation(fields: [categoryId], references: [id])
+  unit                Unit                 @relation(fields: [unitId], references: [id])
+  taxRate             TaxRate?             @relation(fields: [taxRateId], references: [id])
+  inventoryAccount    Account?             @relation("ProductInventoryAccount", fields: [inventoryAccountId], references: [id])
+  incomeAccount       Account?             @relation("ProductIncomeAccount", fields: [incomeAccountId], references: [id])
+  expenseAccount      Account?             @relation("ProductExpenseAccount", fields: [expenseAccountId], references: [id])
+  variants            ProductVariant[]
+  stockLots           StockLot[]
+  stockMovements      StockMovement[]
+  salesQuotationItems SalesQuotationItem[]
+  salesOrderItems     SalesOrderItem[]
+  salesInvoiceItems   SalesInvoiceItem[]
+  purchaseOrderItems  PurchaseOrderItem[]
+  purchaseBillItems   PurchaseBillItem[]
+  discounts           Discount[]
+
+  @@unique([firmId, sku])
+  @@index([firmId, status])
+  @@index([categoryId])
+  @@index([unitId])
+  @@index([taxRateId])
+}
+
+model ProductVariant {
+  id         String   @id @default(cuid())
+  firmId     String
+  productId  String
+  sku        String
+  name       String
+  attributes Json?
+  barcode    String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  firm                Firm                 @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  product             Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  stockLots           StockLot[]
+  stockMovements      StockMovement[]
+  salesQuotationItems SalesQuotationItem[]
+  salesOrderItems     SalesOrderItem[]
+  salesInvoiceItems   SalesInvoiceItem[]
+  purchaseOrderItems  PurchaseOrderItem[]
+  purchaseBillItems   PurchaseBillItem[]
+  discounts           Discount[]
+
+  @@unique([firmId, sku])
+  @@index([productId])
+  @@index([firmId, isActive])
+}

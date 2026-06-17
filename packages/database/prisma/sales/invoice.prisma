@@ -1,0 +1,39 @@
+model SalesInvoice {
+  id             String        @id @default(cuid())
+  firmId         String
+  partyId        String
+  quotationId    String?
+  salesOrderId   String?
+  journalEntryId String?
+  invoiceNo      String
+  status         InvoiceStatus @default(DRAFT)
+  invoiceDate    DateTime      @default(now())
+  dueDate        DateTime?
+  subtotal       Decimal       @default(0) @db.Decimal(18, 4)
+  taxTotal       Decimal       @default(0) @db.Decimal(18, 4)
+  discountTotal  Decimal       @default(0) @db.Decimal(18, 4)
+  shippingTotal  Decimal       @default(0) @db.Decimal(18, 4)
+  grandTotal     Decimal       @default(0) @db.Decimal(18, 4)
+  balanceDue     Decimal       @default(0) @db.Decimal(18, 4)
+  notes          String?
+  createdById    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  firm         Firm                @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  party        Party               @relation(fields: [partyId], references: [id])
+  quotation    SalesQuotation?     @relation(fields: [quotationId], references: [id])
+  salesOrder   SalesOrder?         @relation(fields: [salesOrderId], references: [id])
+  journalEntry JournalEntry?       @relation("SalesInvoiceJournalEntry", fields: [journalEntryId], references: [id])
+  createdBy    FirmMember?         @relation("SalesInvoiceCreatedBy", fields: [createdById], references: [id])
+  items        SalesInvoiceItem[]
+  discounts    Discount[]
+  payments     PaymentAllocation[]
+
+  @@unique([firmId, invoiceNo])
+  @@index([firmId, status])
+  @@index([partyId])
+  @@index([quotationId])
+  @@index([salesOrderId])
+  @@index([journalEntryId])
+}

@@ -1,0 +1,38 @@
+model Permission {
+  id          String           @id @default(cuid())
+  firmId      String
+  resource    String
+  action      PermissionAction
+  description String?
+  createdAt   DateTime         @default(now())
+
+  firm              Firm               @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  roles             RolePermission[]
+  memberPermissions MemberPermission[]
+
+  @@unique([firmId, resource, action])
+  @@index([firmId, resource])
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  createdAt    DateTime @default(now())
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model MemberPermission {
+  memberId     String
+  permissionId String
+  granted      Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  member     FirmMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([memberId, permissionId])
+}

@@ -1,0 +1,29 @@
+model JournalEntry {
+  id           String             @id @default(cuid())
+  firmId       String
+  fiscalYearId String?
+  entryNo      String
+  status       JournalEntryStatus @default(DRAFT)
+  entryDate    DateTime
+  memo         String?
+  sourceType   String?
+  sourceId     String?
+  createdById  String?
+  postedAt     DateTime?
+  voidedAt     DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  firm          Firm           @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  fiscalYear    FiscalYear?    @relation(fields: [fiscalYearId], references: [id])
+  createdBy     FirmMember?    @relation("JournalEntryCreatedBy", fields: [createdById], references: [id])
+  lines         JournalLine[]
+  salesInvoices SalesInvoice[] @relation("SalesInvoiceJournalEntry")
+  purchaseBills PurchaseBill[] @relation("PurchaseBillJournalEntry")
+  payments      Payment[]      @relation("PaymentJournalEntry")
+
+  @@unique([firmId, entryNo])
+  @@index([firmId, entryDate])
+  @@index([sourceType, sourceId])
+  @@index([createdById])
+}

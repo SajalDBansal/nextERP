@@ -1,0 +1,21 @@
+model User {
+  id            String     @id @default(cuid())
+  name          String?
+  email         String?    @unique
+  phone         String?    @unique
+  passwordHash  String?
+  status        UserStatus @default(ACTIVE)
+  emailVerified DateTime?
+  phoneVerified DateTime?
+  lastLoginAt   DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  createdFirms Firm[]       @relation("FirmCreatedBy")
+  memberships  FirmMember[]
+  sessions     Session[]
+  auditLogs    AuditLog[]   @relation("AuditActor")
+
+  @@index([status])
+  @@index([createdAt])
+}

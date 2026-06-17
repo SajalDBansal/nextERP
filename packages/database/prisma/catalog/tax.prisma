@@ -1,0 +1,25 @@
+model TaxRate {
+  id           String    @id @default(cuid())
+  firmId       String
+  name         String
+  type         TaxType   @default(BOTH)
+  rate         Decimal   @db.Decimal(7, 4)
+  taxAccountId String?
+  isCompound   Boolean   @default(false)
+  isActive     Boolean   @default(true)
+  startsOn     DateTime?
+  endsOn       DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  firm           Firm                 @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  taxAccount     Account?             @relation(fields: [taxAccountId], references: [id])
+  products       Product[]
+  quotationItems SalesQuotationItem[]
+  salesItems     SalesInvoiceItem[]
+  purchaseItems  PurchaseBillItem[]
+
+  @@unique([firmId, name])
+  @@index([firmId, isActive])
+  @@index([taxAccountId])
+}

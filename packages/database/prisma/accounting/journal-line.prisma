@@ -1,0 +1,18 @@
+model JournalLine {
+  id             String   @id @default(cuid())
+  journalEntryId String
+  accountId      String
+  partyId        String?
+  description    String?
+  debit          Decimal  @default(0) @db.Decimal(18, 4)
+  credit         Decimal  @default(0) @db.Decimal(18, 4)
+  createdAt      DateTime @default(now())
+
+  journalEntry JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  account      Account      @relation(fields: [accountId], references: [id])
+  party        Party?       @relation(fields: [partyId], references: [id])
+
+  @@index([journalEntryId])
+  @@index([accountId])
+  @@index([partyId])
+}

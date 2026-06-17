@@ -1,0 +1,26 @@
+model BillFormat {
+  id              String         @id @default(cuid())
+  firmId          String
+  type            BillFormatType
+  name            String
+  isDefault       Boolean        @default(false)
+  title           String?
+  subTitle        String?
+  termsConditions String?
+  footerNote      String?
+  signatureLabel  String?
+  logoUrl         String?
+  accentColor     String?
+  customFields    Json?
+  printSettings   Json?
+  createdById     String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  firm      Firm        @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  createdBy FirmMember? @relation("BillFormatCreatedBy", fields: [createdById], references: [id])
+
+  @@unique([firmId, type, name])
+  @@index([firmId, type, isDefault])
+  @@index([createdById])
+}

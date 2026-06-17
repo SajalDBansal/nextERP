@@ -1,0 +1,36 @@
+model Warehouse {
+  id        String   @id @default(cuid())
+  firmId    String
+  name      String
+  code      String
+  addressId String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  firm           Firm                @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  address        Address?            @relation(fields: [addressId], references: [id])
+  locations      InventoryLocation[]
+  stockLots      StockLot[]
+  stockMovements StockMovement[]
+
+  @@unique([firmId, code])
+  @@index([firmId, isActive])
+}
+
+model InventoryLocation {
+  id          String   @id @default(cuid())
+  warehouseId String
+  name        String
+  code        String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  warehouse      Warehouse       @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  stockLots      StockLot[]
+  stockMovements StockMovement[]
+
+  @@unique([warehouseId, code])
+  @@index([warehouseId, isActive])
+}

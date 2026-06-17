@@ -1,0 +1,42 @@
+model Discount {
+  id                   String            @id @default(cuid())
+  firmId               String
+  direction            DiscountDirection
+  scope                DiscountScope
+  valueType            DiscountValueType
+  name                 String
+  reason               String?
+  value                Decimal           @db.Decimal(18, 4)
+  amount               Decimal           @db.Decimal(18, 4)
+  productId            String?
+  variantId            String?
+  salesQuotationId     String?
+  salesQuotationItemId String?
+  salesInvoiceId       String?
+  salesInvoiceItemId   String?
+  purchaseBillId       String?
+  purchaseBillItemId   String?
+  appliedAt            DateTime          @default(now())
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  firm               Firm                @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  product            Product?            @relation(fields: [productId], references: [id])
+  variant            ProductVariant?     @relation(fields: [variantId], references: [id])
+  salesQuotation     SalesQuotation?     @relation(fields: [salesQuotationId], references: [id], onDelete: Cascade)
+  salesQuotationItem SalesQuotationItem? @relation(fields: [salesQuotationItemId], references: [id], onDelete: Cascade)
+  salesInvoice       SalesInvoice?       @relation(fields: [salesInvoiceId], references: [id], onDelete: Cascade)
+  salesInvoiceItem   SalesInvoiceItem?   @relation(fields: [salesInvoiceItemId], references: [id], onDelete: Cascade)
+  purchaseBill       PurchaseBill?       @relation(fields: [purchaseBillId], references: [id], onDelete: Cascade)
+  purchaseBillItem   PurchaseBillItem?   @relation(fields: [purchaseBillItemId], references: [id], onDelete: Cascade)
+
+  @@index([firmId, direction, appliedAt])
+  @@index([firmId, scope])
+  @@index([productId, variantId])
+  @@index([salesQuotationId])
+  @@index([salesQuotationItemId])
+  @@index([salesInvoiceId])
+  @@index([salesInvoiceItemId])
+  @@index([purchaseBillId])
+  @@index([purchaseBillItemId])
+}

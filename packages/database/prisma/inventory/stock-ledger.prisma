@@ -1,0 +1,57 @@
+model StockLot {
+  id             String    @id @default(cuid())
+  firmId         String
+  productId      String
+  variantId      String?
+  warehouseId    String
+  locationId     String?
+  lotNumber      String
+  expiresOn      DateTime?
+  quantityOnHand Decimal   @default(0) @db.Decimal(18, 4)
+  unitCost       Decimal?  @db.Decimal(18, 4)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  firm      Firm               @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  product   Product            @relation(fields: [productId], references: [id])
+  variant   ProductVariant?    @relation(fields: [variantId], references: [id])
+  warehouse Warehouse          @relation(fields: [warehouseId], references: [id])
+  location  InventoryLocation? @relation(fields: [locationId], references: [id])
+  movements StockMovement[]
+
+  @@unique([firmId, productId, variantId, warehouseId, lotNumber])
+  @@index([firmId, productId])
+  @@index([warehouseId, locationId])
+  @@index([expiresOn])
+}
+
+model StockMovement {
+  id            String            @id @default(cuid())
+  firmId        String
+  productId     String
+  variantId     String?
+  warehouseId   String
+  locationId    String?
+  lotId         String?
+  type          StockMovementType
+  referenceType String?
+  referenceId   String?
+  quantity      Decimal           @db.Decimal(18, 4)
+  unitCost      Decimal?          @db.Decimal(18, 4)
+  totalCost     Decimal?          @db.Decimal(18, 4)
+  occurredAt    DateTime          @default(now())
+  notes         String?
+  createdAt     DateTime          @default(now())
+
+  firm      Firm               @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  product   Product            @relation(fields: [productId], references: [id])
+  variant   ProductVariant?    @relation(fields: [variantId], references: [id])
+  warehouse Warehouse          @relation(fields: [warehouseId], references: [id])
+  location  InventoryLocation? @relation(fields: [locationId], references: [id])
+  lot       StockLot?          @relation(fields: [lotId], references: [id])
+
+  @@index([firmId, occurredAt])
+  @@index([productId, variantId])
+  @@index([warehouseId, locationId])
+  @@index([referenceType, referenceId])
+}

@@ -1,0 +1,18 @@
+model ReportView {
+  id          String     @id @default(cuid())
+  firmId      String
+  name        String
+  type        ReportType
+  filters     Json?
+  columns     Json?
+  isShared    Boolean    @default(false)
+  createdById String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  firm      Firm        @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  createdBy FirmMember? @relation("ReportViewCreatedBy", fields: [createdById], references: [id])
+
+  @@unique([firmId, name])
+  @@index([firmId, type])
+}

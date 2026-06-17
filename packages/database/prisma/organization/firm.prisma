@@ -1,0 +1,47 @@
+model Firm {
+  id             String                   @id @default(cuid())
+  name           String
+  legalName      String?
+  slug           String                   @unique
+  registrationNo String?
+  taxId          String?
+  currencyCode   String                   @default("INR")
+  timezone       String                   @default("Asia/Kolkata")
+  valuation      InventoryValuationMethod @default(WEIGHTED_AVERAGE)
+  isActive       Boolean                  @default(true)
+  createdById    String
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+
+  createdBy       User              @relation("FirmCreatedBy", fields: [createdById], references: [id])
+  members         FirmMember[]
+  invitations     FirmInvitation[]
+  roles           Role[]
+  permissions     Permission[]
+  addresses       Address[]
+  fiscalYears     FiscalYear[]
+  taxRates        TaxRate[]
+  categories      ProductCategory[]
+  units           Unit[]
+  products        Product[]
+  variants        ProductVariant[]
+  warehouses      Warehouse[]
+  stockLots       StockLot[]
+  stockMovements  StockMovement[]
+  parties         Party[]
+  accounts        Account[]
+  journalEntries  JournalEntry[]
+  salesQuotations SalesQuotation[]
+  salesOrders     SalesOrder[]
+  salesInvoices   SalesInvoice[]
+  purchaseOrders  PurchaseOrder[]
+  purchaseBills   PurchaseBill[]
+  discounts       Discount[]
+  billFormats     BillFormat[]
+  payments        Payment[]
+  reportViews     ReportView[]
+  auditLogs       AuditLog[]
+
+  @@index([createdById])
+  @@index([isActive])
+}

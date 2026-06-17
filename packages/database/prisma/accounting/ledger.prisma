@@ -1,0 +1,47 @@
+model FiscalYear {
+  id        String    @id @default(cuid())
+  firmId    String
+  name      String
+  startsOn  DateTime
+  endsOn    DateTime
+  isClosed  Boolean   @default(false)
+  closedAt  DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  firm           Firm           @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  journalEntries JournalEntry[]
+
+  @@unique([firmId, name])
+  @@index([firmId, startsOn, endsOn])
+}
+
+model Account {
+  id            String               @id @default(cuid())
+  firmId        String
+  parentId      String?
+  code          String
+  name          String
+  type          AccountType
+  normalBalance AccountNormalBalance
+  isSystem      Boolean              @default(false)
+  isActive      Boolean              @default(true)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  firm              Firm          @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  parent            Account?      @relation("AccountTree", fields: [parentId], references: [id])
+  children          Account[]     @relation("AccountTree")
+  payableParties    Party[]       @relation("PartyPayableAccount")
+  receivableParties Party[]       @relation("PartyReceivableAccount")
+  taxRates          TaxRate[]
+  inventoryProducts Product[]     @relation("ProductInventoryAccount")
+  incomeProducts    Product[]     @relation("ProductIncomeAccount")
+  expenseProducts   Product[]     @relation("ProductExpenseAccount")
+  journalLines      JournalLine[]
+  payments          Payment[]
+
+  @@unique([firmId, code])
+  @@index([firmId, type])
+  @@index([parentId])
+}

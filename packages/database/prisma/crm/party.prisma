@@ -1,0 +1,53 @@
+model Party {
+  id                  String      @id @default(cuid())
+  firmId              String
+  type                PartyType
+  status              PartyStatus @default(ACTIVE)
+  displayName         String
+  legalName           String?
+  email               String?
+  phone               String?
+  taxId               String?
+  openingBalance      Decimal     @default(0) @db.Decimal(18, 4)
+  creditLimit         Decimal?    @db.Decimal(18, 4)
+  payableAccountId    String?
+  receivableAccountId String?
+  notes               String?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  firm              Firm             @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  payableAccount    Account?         @relation("PartyPayableAccount", fields: [payableAccountId], references: [id])
+  receivableAccount Account?         @relation("PartyReceivableAccount", fields: [receivableAccountId], references: [id])
+  addresses         Address[]
+  contacts          PartyContact[]
+  salesQuotations   SalesQuotation[]
+  salesOrders       SalesOrder[]
+  salesInvoices     SalesInvoice[]
+  purchaseOrders    PurchaseOrder[]
+  purchaseBills     PurchaseBill[]
+  payments          Payment[]
+  journalLines      JournalLine[]
+
+  @@unique([firmId, displayName])
+  @@index([firmId, type])
+  @@index([firmId, status])
+  @@index([payableAccountId])
+  @@index([receivableAccountId])
+}
+
+model PartyContact {
+  id        String   @id @default(cuid())
+  partyId   String
+  name      String
+  email     String?
+  phone     String?
+  title     String?
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  party Party @relation(fields: [partyId], references: [id], onDelete: Cascade)
+
+  @@index([partyId])
+}

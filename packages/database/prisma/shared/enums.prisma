@@ -1,0 +1,170 @@
+enum UserStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+  DELETED
+}
+
+enum FirmMemberStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  REMOVED
+}
+
+enum PermissionAction {
+  CREATE
+  READ
+  UPDATE
+  DELETE
+  APPROVE
+  EXPORT
+  MANAGE
+}
+
+enum PartyType {
+  BUYER
+  SELLER
+  BOTH
+}
+
+enum PartyStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum ProductType {
+  STOCKED
+  NON_STOCKED
+  SERVICE
+  BUNDLE
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  DISCONTINUED
+}
+
+enum InventoryValuationMethod {
+  FIFO
+  WEIGHTED_AVERAGE
+  STANDARD_COST
+}
+
+enum StockMovementType {
+  OPENING_BALANCE
+  PURCHASE_RECEIPT
+  SALE_ISSUE
+  PURCHASE_RETURN
+  SALES_RETURN
+  TRANSFER_OUT
+  TRANSFER_IN
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  PRODUCTION_IN
+  CONSUMPTION_OUT
+}
+
+enum DocumentStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  PARTIALLY_FULFILLED
+  FULFILLED
+  CANCELLED
+  VOID
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  CANCELLED
+  VOID
+}
+
+enum PaymentDirection {
+  IN
+  OUT
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CARD
+  CHEQUE
+  UPI
+  WALLET
+  OTHER
+}
+
+enum PaymentStatus {
+  PENDING
+  CLEARED
+  FAILED
+  CANCELLED
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+enum AccountNormalBalance {
+  DEBIT
+  CREDIT
+}
+
+enum JournalEntryStatus {
+  DRAFT
+  POSTED
+  VOID
+}
+
+enum TaxType {
+  SALES
+  PURCHASE
+  BOTH
+}
+
+enum DiscountDirection {
+  GIVEN
+  RECEIVED
+}
+
+enum DiscountScope {
+  DOCUMENT
+  ITEM
+}
+
+enum DiscountValueType {
+  PERCENTAGE
+  FIXED_AMOUNT
+}
+
+enum BillFormatType {
+  SALES_QUOTATION
+  SALES_INVOICE
+  PURCHASE_BILL
+}
+
+enum ReportType {
+  INVENTORY
+  SALES
+  PURCHASES
+  ACCOUNTS
+  TAX
+  AUDIT
+}

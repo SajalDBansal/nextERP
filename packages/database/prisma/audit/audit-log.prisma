@@ -1,0 +1,19 @@
+model AuditLog {
+  id          String   @id @default(cuid())
+  firmId      String?
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String?
+  metadata    Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  firm  Firm? @relation(fields: [firmId], references: [id], onDelete: SetNull)
+  actor User? @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([firmId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([entityType, entityId])
+}

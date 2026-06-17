@@ -1,0 +1,47 @@
+model FirmMember {
+  id        String           @id @default(cuid())
+  firmId    String
+  userId    String
+  title     String?
+  status    FirmMemberStatus @default(ACTIVE)
+  joinedAt  DateTime?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  firm               Firm               @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roles              MemberRole[]
+  directPermissions  MemberPermission[]
+  createdInvitations FirmInvitation[]   @relation("InvitationCreatedBy")
+  createdQuotations  SalesQuotation[]   @relation("SalesQuotationCreatedBy")
+  createdSalesOrders SalesOrder[]       @relation("SalesOrderCreatedBy")
+  createdInvoices    SalesInvoice[]     @relation("SalesInvoiceCreatedBy")
+  createdPurchases   PurchaseOrder[]    @relation("PurchaseOrderCreatedBy")
+  createdBills       PurchaseBill[]     @relation("PurchaseBillCreatedBy")
+  createdPayments    Payment[]          @relation("PaymentCreatedBy")
+  journalEntries     JournalEntry[]     @relation("JournalEntryCreatedBy")
+  reportViews        ReportView[]       @relation("ReportViewCreatedBy")
+  billFormats        BillFormat[]       @relation("BillFormatCreatedBy")
+
+  @@unique([firmId, userId])
+  @@index([firmId, status])
+  @@index([userId])
+}
+
+model FirmInvitation {
+  id          String    @id @default(cuid())
+  firmId      String
+  email       String
+  tokenHash   String    @unique
+  roleHint    String?
+  acceptedAt  DateTime?
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+  createdById String?
+
+  firm      Firm        @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  createdBy FirmMember? @relation("InvitationCreatedBy", fields: [createdById], references: [id])
+
+  @@unique([firmId, email])
+  @@index([expiresAt])
+}

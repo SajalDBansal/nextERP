@@ -1,0 +1,57 @@
+model SalesQuotation {
+  id            String         @id @default(cuid())
+  firmId        String
+  partyId       String
+  quotationNo   String
+  status        DocumentStatus @default(DRAFT)
+  quotationDate DateTime       @default(now())
+  validUntil    DateTime?
+  subtotal      Decimal        @default(0) @db.Decimal(18, 4)
+  taxTotal      Decimal        @default(0) @db.Decimal(18, 4)
+  discountTotal Decimal        @default(0) @db.Decimal(18, 4)
+  shippingTotal Decimal        @default(0) @db.Decimal(18, 4)
+  grandTotal    Decimal        @default(0) @db.Decimal(18, 4)
+  terms         String?
+  notes         String?
+  convertedAt   DateTime?
+  createdById   String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  firm      Firm                 @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  party     Party                @relation(fields: [partyId], references: [id])
+  createdBy FirmMember?          @relation("SalesQuotationCreatedBy", fields: [createdById], references: [id])
+  items     SalesQuotationItem[]
+  invoices  SalesInvoice[]
+  discounts Discount[]
+
+  @@unique([firmId, quotationNo])
+  @@index([firmId, status])
+  @@index([partyId])
+  @@index([createdById])
+  @@index([validUntil])
+}
+
+model SalesQuotationItem {
+  id               String  @id @default(cuid())
+  salesQuotationId String
+  productId        String
+  variantId        String?
+  taxRateId        String?
+  description      String?
+  quantity         Decimal @db.Decimal(18, 4)
+  unitPrice        Decimal @db.Decimal(18, 4)
+  discount         Decimal @default(0) @db.Decimal(18, 4)
+  taxAmount        Decimal @default(0) @db.Decimal(18, 4)
+  lineTotal        Decimal @db.Decimal(18, 4)
+
+  salesQuotation SalesQuotation  @relation(fields: [salesQuotationId], references: [id], onDelete: Cascade)
+  product        Product         @relation(fields: [productId], references: [id])
+  variant        ProductVariant? @relation(fields: [variantId], references: [id])
+  taxRate        TaxRate?        @relation(fields: [taxRateId], references: [id])
+  discounts      Discount[]
+
+  @@index([salesQuotationId])
+  @@index([productId, variantId])
+  @@index([taxRateId])
+}
