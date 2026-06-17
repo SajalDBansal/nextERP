@@ -78,4 +78,34 @@ export const cache = {
 
     memoryCache.delete(key);
   },
+
+  async getJson<T>(key: string): Promise<T | null> {
+    const value = await this.get(key);
+    return value ? (JSON.parse(value) as T) : null;
+  },
+
+  async setJson<T>(key: string, value: T, ttlSeconds: number): Promise<void> {
+    await this.set(key, JSON.stringify(value), ttlSeconds);
+  },
+
+  async delByPrefix(prefix: string): Promise<void> {
+    const redis = await getRedisClient();
+    const pattern = `${prefix}*`;
+
+    if (redis) {
+      const keys = await redis.keys(pattern);
+
+      if (keys.length > 0) {
+        await redis.del(keys);
+      }
+
+      return;
+    }
+
+    for (const key of Array.from(memoryCache.keys())) {
+      if (key.startsWith(prefix)) {
+        memoryCache.delete(key);
+      }
+    }
+  },
 };

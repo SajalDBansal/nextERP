@@ -4,6 +4,8 @@ model Permission {
   resource    String
   action      PermissionAction
   description String?
+  isActive    Boolean          @default(true)
+  deletedAt   DateTime?
   createdAt   DateTime         @default(now())
 
   firm              Firm               @relation(fields: [firmId], references: [id], onDelete: Cascade)
@@ -12,6 +14,7 @@ model Permission {
 
   @@unique([firmId, resource, action])
   @@index([firmId, resource])
+  @@index([firmId, isActive])
 }
 
 model RolePermission {

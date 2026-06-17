@@ -13,6 +13,13 @@ enum FirmMemberStatus {
   REMOVED
 }
 
+enum FirmInvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  CANCELLED
+}
+
 enum PermissionAction {
   CREATE
   READ

@@ -29,14 +29,15 @@ model FirmMember {
 }
 
 model FirmInvitation {
-  id          String    @id @default(cuid())
+  id          String               @id @default(cuid())
   firmId      String
   email       String
-  tokenHash   String    @unique
+  tokenHash   String               @unique
   roleHint    String?
+  status      FirmInvitationStatus @default(PENDING)
   acceptedAt  DateTime?
   expiresAt   DateTime
-  createdAt   DateTime  @default(now())
+  createdAt   DateTime             @default(now())
   createdById String?
 
   firm      Firm        @relation(fields: [firmId], references: [id], onDelete: Cascade)
