@@ -6,6 +6,7 @@ import inventoryRouter from "./inventory.router";
 import organizationRouter from "./organization.router";
 import rbacRouter from "./rbac.router";
 import miscellaneousRouter from "./extra.router";
+import salesRouter from "./sales.router";
 import taxRouter from "./tax.router";
 
 const appRouter: Router = Router();
@@ -17,6 +18,7 @@ appRouter.use("/firms", crmRouter);
 appRouter.use("/firms", catalogRouter);
 appRouter.use("/firms", taxRouter);
 appRouter.use("/firms", inventoryRouter);
+appRouter.use("/firms", salesRouter);
 appRouter.use("/firms/:firmid", rbacRouter);
 
 export default appRouter;
