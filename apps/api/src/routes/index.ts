@@ -2,9 +2,11 @@ import { Router } from "express";
 import authRouter from "./auth.router";
 import catalogRouter from "./catalog.router";
 import crmRouter from "./crm.router";
+import inventoryRouter from "./inventory.router";
 import organizationRouter from "./organization.router";
 import rbacRouter from "./rbac.router";
 import miscellaneousRouter from "./extra.router";
+import taxRouter from "./tax.router";
 
 const appRouter: Router = Router();
 
@@ -13,6 +15,8 @@ appRouter.use("/auth", authRouter);
 appRouter.use("/firms", organizationRouter);
 appRouter.use("/firms", crmRouter);
 appRouter.use("/firms", catalogRouter);
+appRouter.use("/firms", taxRouter);
+appRouter.use("/firms", inventoryRouter);
 appRouter.use("/firms/:firmid", rbacRouter);
 
 export default appRouter;
