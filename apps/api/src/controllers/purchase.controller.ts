@@ -134,6 +134,7 @@ const mapPrismaError = (error: unknown, conflictMessage: string): never => {
 
 const invalidatePurchaseCache = async (firmId: string) => {
   await cache.delByPrefix(purchaseCachePrefix(firmId));
+  await cache.delByPrefix(`firm:${firmId}:accounting:`);
 };
 
 const nextDocumentNo = async (

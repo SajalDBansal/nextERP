@@ -1,4 +1,5 @@
 import { Router } from "express";
+import accountingRouter from "./accounting.router";
 import authRouter from "./auth.router";
 import catalogRouter from "./catalog.router";
 import crmRouter from "./crm.router";
@@ -23,6 +24,7 @@ appRouter.use("/firms", inventoryRouter);
 appRouter.use("/firms", salesRouter);
 appRouter.use("/firms", purchaseRouter);
 appRouter.use("/firms", discountRouter);
+appRouter.use("/firms", accountingRouter);
 appRouter.use("/firms/:firmid", rbacRouter);
 
 export default appRouter;
