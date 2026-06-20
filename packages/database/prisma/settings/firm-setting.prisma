@@ -1,0 +1,13 @@
+model FirmSetting {
+  id         String   @id @default(cuid())
+  firmId     String   @unique
+  general    Json?
+  inventory  Json?
+  accounting Json?
+  tax        Json?
+  numbering  Json?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  firm Firm @relation(fields: [firmId], references: [id], onDelete: Cascade)
+}

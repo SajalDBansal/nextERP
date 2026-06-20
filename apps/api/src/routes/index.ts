@@ -12,6 +12,7 @@ import rbacRouter from "./rbac.router";
 import reportsRouter from "./reports.router";
 import miscellaneousRouter from "./extra.router";
 import salesRouter from "./sales.router";
+import settingsRouter from "./settings.router";
 import taxRouter from "./tax.router";
 
 const appRouter: Router = Router();
@@ -29,6 +30,7 @@ appRouter.use("/firms", discountRouter);
 appRouter.use("/firms", accountingRouter);
 appRouter.use("/firms/:firmId", paymentRouter);
 appRouter.use("/firms", reportsRouter);
+appRouter.use("/firms", settingsRouter);
 appRouter.use("/firms/:firmId", rbacRouter);
 
 export default appRouter;
