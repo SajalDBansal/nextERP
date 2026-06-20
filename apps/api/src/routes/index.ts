@@ -5,6 +5,7 @@ import catalogRouter from "./catalog.router";
 import crmRouter from "./crm.router";
 import discountRouter from "./discount.router";
 import inventoryRouter from "./inventory.router";
+import operationsRouter from "./operations.router";
 import organizationRouter from "./organization.router";
 import paymentRouter from "./payment.router";
 import purchaseRouter from "./purchase.router";
@@ -31,6 +32,7 @@ appRouter.use("/firms", accountingRouter);
 appRouter.use("/firms/:firmId", paymentRouter);
 appRouter.use("/firms", reportsRouter);
 appRouter.use("/firms", settingsRouter);
+appRouter.use("/firms", operationsRouter);
 appRouter.use("/firms/:firmId", rbacRouter);
 
 export default appRouter;
