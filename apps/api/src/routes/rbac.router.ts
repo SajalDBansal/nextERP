@@ -48,7 +48,7 @@ import {
   updateRoleSchema,
 } from "../validators/rbac.validation";
 
-const rbacRouter: Router = Router();
+const rbacRouter: Router = Router({ mergeParams: true });
 
 rbacRouter.use(authMiddleware);
 

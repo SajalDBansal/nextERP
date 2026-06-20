@@ -36,7 +36,7 @@ import {
   updatePaymentSchema,
 } from "../validators/payment.validation";
 
-const paymentRouter: Router = Router();
+const paymentRouter: Router = Router({ mergeParams: true });
 
 paymentRouter.use(authMiddleware);
 

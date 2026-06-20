@@ -9,6 +9,7 @@ import organizationRouter from "./organization.router";
 import paymentRouter from "./payment.router";
 import purchaseRouter from "./purchase.router";
 import rbacRouter from "./rbac.router";
+import reportsRouter from "./reports.router";
 import miscellaneousRouter from "./extra.router";
 import salesRouter from "./sales.router";
 import taxRouter from "./tax.router";
@@ -27,6 +28,7 @@ appRouter.use("/firms", purchaseRouter);
 appRouter.use("/firms", discountRouter);
 appRouter.use("/firms", accountingRouter);
 appRouter.use("/firms/:firmId", paymentRouter);
+appRouter.use("/firms", reportsRouter);
 appRouter.use("/firms/:firmId", rbacRouter);
 
 export default appRouter;
