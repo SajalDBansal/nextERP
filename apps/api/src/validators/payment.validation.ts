@@ -1,6 +1,5 @@
 import { z } from "zod";
-
-const idSchema = z.string().min(1);
+import { idSchema } from "./common";
 const decimalLikeSchema = z.union([
   z.number().positive(),
   z

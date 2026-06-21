@@ -28,6 +28,12 @@ export class BadRequestError extends ApiError {
   }
 }
 
+export class UnsupportedMediaTypeError extends ApiError {
+  constructor(message = "Unsupported media type") {
+    super(415, message, "UNSUPPORTED_MEDIA_TYPE");
+  }
+}
+
 export class UnauthorizedError extends ApiError {
   constructor(message = "Unauthorized") {
     super(401, message, "UNAUTHORIZED");
@@ -46,6 +52,12 @@ export class NotFoundError extends ApiError {
   }
 }
 
+export class MethodNotAllowedError extends ApiError {
+  constructor(message = "Method not allowed") {
+    super(405, message, "METHOD_NOT_ALLOWED");
+  }
+}
+
 export class ConflictError extends ApiError {
   constructor(message = "Resource already exists", details?: ErrorDetails) {
     super(409, message, "CONFLICT", details);
@@ -61,5 +73,11 @@ export class ValidationError extends ApiError {
 export class TooManyRequestsError extends ApiError {
   constructor(message = "Too many requests") {
     super(429, message, "TOO_MANY_REQUESTS");
+  }
+}
+
+export class NotImplementedError extends ApiError {
+  constructor(message = "Not implemented") {
+    super(501, message, "NOT_IMPLEMENTED");
   }
 }

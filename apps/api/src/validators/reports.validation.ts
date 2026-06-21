@@ -1,16 +1,20 @@
 import { z } from "zod";
-
-const idSchema = z.string().min(1);
+import { idSchema } from "./common";
 
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(500).default(50),
 });
 
-export const reportQuerySchema = paginationQuerySchema.extend({
-  from: z.coerce.date().optional(),
-  to: z.coerce.date().optional(),
-});
+export const reportQuerySchema = paginationQuerySchema
+  .extend({
+    from: z.coerce.date().optional(),
+    to: z.coerce.date().optional(),
+  })
+  .refine((value) => !value.from || !value.to || value.from <= value.to, {
+    message: "from must be before or equal to to",
+    path: ["from"],
+  });
 
 export const firmParamsSchema = z.object({ firmId: idSchema });
 

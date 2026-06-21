@@ -1,20 +1,9 @@
 import { z } from "zod";
-
-const idSchema = z.string().min(1);
-const decimalLikeSchema = z.union([
-  z.number().finite(),
-  z
-    .string()
-    .trim()
-    .regex(/^-?\d+(\.\d{1,4})?$/, "Must be a decimal value with up to 4 places"),
-]);
-const positiveDecimalSchema = z.union([
-  z.number().positive(),
-  z
-    .string()
-    .trim()
-    .regex(/^\d+(\.\d{1,4})?$/, "Must be a positive decimal value"),
-]);
+import {
+  idSchema,
+  nonNegativeDecimalLikeSchema as decimalLikeSchema,
+  positiveDecimalLikeSchema as positiveDecimalSchema,
+} from "./common";
 
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -105,7 +94,7 @@ export const createQuotationSchema = z.object({
   shippingTotal: decimalLikeSchema.optional(),
   terms: z.string().trim().max(2000).nullable().optional(),
   notes: z.string().trim().max(1000).nullable().optional(),
-  items: z.array(quotationItemSchema).max(200).optional(),
+  items: z.array(quotationItemSchema).min(1).max(200),
 });
 
 export const updateQuotationSchema = createQuotationSchema
@@ -160,7 +149,7 @@ export const createOrderSchema = z.object({
   orderDate: z.coerce.date().optional(),
   expectedDate: z.coerce.date().nullable().optional(),
   notes: z.string().trim().max(1000).nullable().optional(),
-  items: z.array(orderItemSchema).max(200).optional(),
+  items: z.array(orderItemSchema).min(1).max(200),
 });
 
 export const updateOrderSchema = createOrderSchema
@@ -206,7 +195,7 @@ export const createInvoiceSchema = z.object({
   dueDate: z.coerce.date().nullable().optional(),
   shippingTotal: decimalLikeSchema.optional(),
   notes: z.string().trim().max(1000).nullable().optional(),
-  items: z.array(invoiceItemSchema).max(200).optional(),
+  items: z.array(invoiceItemSchema).min(1).max(200),
 });
 
 export const updateInvoiceSchema = createInvoiceSchema

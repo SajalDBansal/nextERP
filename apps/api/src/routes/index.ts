@@ -18,8 +18,11 @@ import taxRouter from "./tax.router";
 
 const appRouter: Router = Router();
 
-appRouter.use("/", miscellaneousRouter);
+appRouter.get("/status", (_req, res) => {
+  res.json({ ok: true });
+});
 appRouter.use("/auth", authRouter);
+appRouter.use("/invitations", miscellaneousRouter);
 appRouter.use("/firms", organizationRouter);
 appRouter.use("/firms", crmRouter);
 appRouter.use("/firms", catalogRouter);

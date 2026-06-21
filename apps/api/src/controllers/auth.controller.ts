@@ -250,10 +250,8 @@ export const forgotPassword: RequestHandler = async (req, res) => {
     select: { id: true },
   });
 
-  let reset: Awaited<ReturnType<typeof sendPasswordReset>> | undefined;
-
   if (user) {
-    reset = await sendPasswordReset({
+    await sendPasswordReset({
       userId: user.id,
       email,
     });
@@ -262,7 +260,6 @@ export const forgotPassword: RequestHandler = async (req, res) => {
   res.json({
     success: true,
     message: "If that email exists, a reset link has been generated",
-    data: reset ? { reset } : undefined,
   });
 };
 
@@ -333,6 +330,7 @@ export const verifyEmail: RequestHandler = async (req, res) => {
   } = await createSession(req, user.id);
 
   await cache.del(cacheKey);
+  await cache.del(`verify-email-active:${userId}:${email}`);
   await cache.del(`auth:user:${userId}`);
 
   res.json({
@@ -355,23 +353,16 @@ export const resendVerification: RequestHandler = async (req, res) => {
     select: { id: true, emailVerified: true },
   });
 
-  if (!user) {
-    throw new NotFoundError("User not found");
+  if (user && !user.emailVerified) {
+    await sendVerification({
+      userId: user.id,
+      email,
+    });
   }
-
-  if (user.emailVerified) {
-    throw new BadRequestError("Email is already verified");
-  }
-
-  const verification = await sendVerification({
-    userId: user.id,
-    email,
-  });
 
   res.json({
     success: true,
-    message: "Verification token generated",
-    data: { verification },
+    message: "If that email needs verification, a verification token has been generated",
   });
 };
 
@@ -497,6 +488,10 @@ export const changePassword: RequestHandler = async (req, res) => {
 
   if (!user || !(await verifyPassword(req.body.currentPassword, user.passwordHash))) {
     throw new UnauthorizedError("Current password is incorrect");
+  }
+
+  if (await verifyPassword(req.body.newPassword, user.passwordHash)) {
+    throw new BadRequestError("New password must be different from the current password");
   }
 
   await prisma.user.update({

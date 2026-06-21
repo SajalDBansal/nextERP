@@ -1,6 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler } from "express";
 import { ZodError } from "zod";
-import { ApiError, NotFoundError, ValidationError } from "../utils/apiError";
+import { ApiError, BadRequestError, NotFoundError, ValidationError } from "../utils/apiError";
 import config from "../config/config";
 
 export const notFoundMiddleware: RequestHandler = (req, _res, next) => {
@@ -19,6 +19,17 @@ export const globalErrorMiddleware: ErrorRequestHandler = (error, _req, res, _ne
         code: issue.code,
       }))
     );
+  }
+
+  if (
+    error?.type === "entity.parse.failed" ||
+    (error instanceof SyntaxError && "body" in error)
+  ) {
+    normalizedError = new BadRequestError("Malformed JSON body");
+  }
+
+  if (error?.type === "entity.too.large") {
+    normalizedError = new BadRequestError("Request body is too large");
   }
 
   if (!(normalizedError instanceof ApiError)) {

@@ -1,20 +1,9 @@
 import { z } from "zod";
-
-const idSchema = z.string().min(1);
-const decimalLikeSchema = z.union([
-  z.number().finite(),
-  z
-    .string()
-    .trim()
-    .regex(/^-?\d+(\.\d{1,4})?$/, "Must be a decimal value with up to 4 places"),
-]);
-const positiveDecimalSchema = z.union([
-  z.number().positive(),
-  z
-    .string()
-    .trim()
-    .regex(/^\d+(\.\d{1,4})?$/, "Must be a positive decimal value"),
-]);
+import {
+  idSchema,
+  nonNegativeDecimalLikeSchema as decimalLikeSchema,
+  positiveDecimalLikeSchema as positiveDecimalSchema,
+} from "./common";
 
 const documentStatusSchema = z.enum([
   "DRAFT",
@@ -103,7 +92,7 @@ export const createPurchaseOrderSchema = z.object({
   orderDate: z.coerce.date().optional(),
   expectedDate: z.coerce.date().nullable().optional(),
   notes: z.string().trim().max(1000).nullable().optional(),
-  items: z.array(purchaseOrderItemSchema).max(200).optional(),
+  items: z.array(purchaseOrderItemSchema).min(1).max(200),
 });
 
 export const updatePurchaseOrderSchema = createPurchaseOrderSchema
@@ -144,7 +133,7 @@ export const createPurchaseBillSchema = z.object({
   dueDate: z.coerce.date().nullable().optional(),
   shippingTotal: decimalLikeSchema.optional(),
   notes: z.string().trim().max(1000).nullable().optional(),
-  items: z.array(purchaseBillItemSchema).max(200).optional(),
+  items: z.array(purchaseBillItemSchema).min(1).max(200),
 });
 
 export const updatePurchaseBillSchema = createPurchaseBillSchema

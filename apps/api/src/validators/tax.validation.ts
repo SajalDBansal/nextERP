@@ -1,13 +1,5 @@
 import { z } from "zod";
-
-const idSchema = z.string().min(1);
-const decimalLikeSchema = z.union([
-  z.number().finite(),
-  z
-    .string()
-    .trim()
-    .regex(/^\d+(\.\d{1,4})?$/, "Must be a decimal value with up to 4 places"),
-]);
+import { idSchema, nonNegativeDecimalLikeSchema as decimalLikeSchema } from "./common";
 
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -34,7 +26,7 @@ export const taxRateParamsSchema = z.object({
 export const createTaxRateSchema = z.object({
   name: z.string().trim().min(1).max(120),
   type: z.enum(["SALES", "PURCHASE", "BOTH"]).optional(),
-  rate: decimalLikeSchema,
+  rate: decimalLikeSchema.refine((value) => Number(value) <= 100, "Tax rate cannot exceed 100"),
   taxAccountId: idSchema.nullable().optional(),
   isCompound: z.boolean().optional(),
   isActive: z.boolean().optional(),

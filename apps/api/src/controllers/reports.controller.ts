@@ -2,7 +2,7 @@ import type { RequestHandler } from "express";
 import { Prisma, prisma } from "@repo/database";
 import { cache } from "../services/cache.service";
 import { ensureAuthUser, requireFirmMember, requireFirmOwner } from "../services/firmAccess.service";
-import { ConflictError, ForbiddenError, NotFoundError } from "../utils/apiError";
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, NotImplementedError } from "../utils/apiError";
 
 const CACHE_TTL_SECONDS = 60;
 
@@ -61,6 +61,7 @@ const dateWhere = (field: string, query: DateQuery) =>
     : {};
 
 const round = (value: number) => Math.round(value * 10000) / 10000;
+const supportedExportTypes = new Set(["sales", "purchases", "inventory", "accounts", "tax", "discounts", "audit"]);
 
 export const createReportView: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
@@ -624,7 +625,8 @@ const flattenRows = (value: unknown): Array<Record<string, unknown>> => {
 };
 
 const csvEscape = (value: unknown) => {
-  const text = typeof value === "object" && value !== null ? JSON.stringify(value) : String(value ?? "");
+  const rawText = typeof value === "object" && value !== null ? JSON.stringify(value) : String(value ?? "");
+  const text = /^[=+\-@]/.test(rawText) ? `'${rawText}` : rawText;
   return `"${text.replace(/"/g, '""')}"`;
 };
 
@@ -634,6 +636,10 @@ const toCsv = (rows: Array<Record<string, unknown>>) => {
 };
 
 const reportDataByType = async (firmId: string, reportType: string, query: DateQuery) => {
+  if (!supportedExportTypes.has(reportType)) {
+    throw new BadRequestError("Unsupported report type");
+  }
+
   if (reportType === "sales") return salesReport(firmId, query);
   if (reportType === "purchases") return purchasesReport(firmId, query);
   if (reportType === "inventory") {
@@ -653,7 +659,7 @@ const reportDataByType = async (firmId: string, reportType: string, query: DateQ
     const logs = await prisma.auditLog.findMany({ where: { firmId }, orderBy: { createdAt: "desc" } });
     return { logs };
   }
-  return { reportType, rows: [] };
+  throw new BadRequestError("Unsupported report type");
 };
 
 const discountExportSelect = {
@@ -675,16 +681,14 @@ export const exportReportCsv: RequestHandler = async (req, res) => {
   res.send(csv);
 };
 
-export const exportReportXlsx: RequestHandler = async (req, res) => {
+export const exportReportXlsx: RequestHandler = async (req, _res) => {
   const user = ensureAuthUser(req);
   await requireFirmMember(req.params.firmId, user.id);
-  const data = await reportDataByType(req.params.firmId, req.params.reportType, req.query as DateQuery);
-  res.json({ success: true, message: "XLSX exporter is not configured yet", data });
+  throw new NotImplementedError("XLSX exporter is not configured yet");
 };
 
-export const exportReportPdf: RequestHandler = async (req, res) => {
+export const exportReportPdf: RequestHandler = async (req, _res) => {
   const user = ensureAuthUser(req);
   await requireFirmMember(req.params.firmId, user.id);
-  const data = await reportDataByType(req.params.firmId, req.params.reportType, req.query as DateQuery);
-  res.json({ success: true, message: "PDF exporter is not configured yet", data });
+  throw new NotImplementedError("PDF exporter is not configured yet");
 };

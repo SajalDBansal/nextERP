@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { idSchema } from "./common";
 
-const cuidSchema = z.string().min(1);
+const cuidSchema = idSchema;
 
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -64,8 +65,6 @@ export const createInvitationSchema = z.object({
 export const acceptInvitationSchema = z.object({
   token: z.string().min(20),
 });
-
-const idSchema = z.string().min(1);
 
 export const addressParamsSchema = z.object({
   firmId: idSchema,

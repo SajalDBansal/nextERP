@@ -1,20 +1,10 @@
 import { z } from "zod";
-
-const idSchema = z.string().min(1);
-const decimalLikeSchema = z.union([
-  z.number().finite(),
-  z
-    .string()
-    .trim()
-    .regex(/^-?\d+(\.\d{1,4})?$/, "Must be a decimal value with up to 4 places"),
-]);
-const positiveDecimalSchema = z.union([
-  z.number().positive(),
-  z
-    .string()
-    .trim()
-    .regex(/^\d+(\.\d{1,4})?$/, "Must be a positive decimal value"),
-]);
+import {
+  idSchema,
+  nonNegativeDecimalLikeSchema,
+  positiveDecimalLikeSchema as positiveDecimalSchema,
+  signedDecimalLikeSchema,
+} from "./common";
 const codeSchema = z.string().trim().toUpperCase().min(1).max(40);
 
 export const firmParamsSchema = z.object({ firmId: idSchema });
@@ -35,13 +25,18 @@ export const paginationQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-export const auditLogQuerySchema = paginationQuerySchema.extend({
-  action: z.string().trim().min(1).max(120).optional(),
-  entityType: z.string().trim().min(1).max(120).optional(),
-  actorUserId: idSchema.optional(),
-  from: z.coerce.date().optional(),
-  to: z.coerce.date().optional(),
-});
+export const auditLogQuerySchema = paginationQuerySchema
+  .extend({
+    action: z.string().trim().min(1).max(120).optional(),
+    entityType: z.string().trim().min(1).max(120).optional(),
+    actorUserId: idSchema.optional(),
+    from: z.coerce.date().optional(),
+    to: z.coerce.date().optional(),
+  })
+  .refine((value) => !value.from || !value.to || value.from <= value.to, {
+    message: "from must be before or equal to to",
+    path: ["from"],
+  });
 
 const productImportItemSchema = z.object({
   categoryId: idSchema.nullable().optional(),
@@ -56,10 +51,10 @@ const productImportItemSchema = z.object({
   hsnCode: z.string().trim().max(40).nullable().optional(),
   trackLots: z.boolean().optional(),
   allowNegativeStock: z.boolean().optional(),
-  reorderLevel: decimalLikeSchema.nullable().optional(),
-  reorderQuantity: decimalLikeSchema.nullable().optional(),
-  defaultCost: decimalLikeSchema.nullable().optional(),
-  defaultPrice: decimalLikeSchema.nullable().optional(),
+  reorderLevel: nonNegativeDecimalLikeSchema.nullable().optional(),
+  reorderQuantity: nonNegativeDecimalLikeSchema.nullable().optional(),
+  defaultCost: nonNegativeDecimalLikeSchema.nullable().optional(),
+  defaultPrice: nonNegativeDecimalLikeSchema.nullable().optional(),
   inventoryAccountId: idSchema.nullable().optional(),
   incomeAccountId: idSchema.nullable().optional(),
   expenseAccountId: idSchema.nullable().optional(),
@@ -72,8 +67,8 @@ const partyImportItemSchema = z.object({
   email: z.string().trim().email().toLowerCase().nullable().optional(),
   phone: z.string().trim().min(3).max(40).nullable().optional(),
   taxId: z.string().trim().max(80).nullable().optional(),
-  openingBalance: decimalLikeSchema.optional(),
-  creditLimit: decimalLikeSchema.nullable().optional(),
+  openingBalance: signedDecimalLikeSchema.optional(),
+  creditLimit: nonNegativeDecimalLikeSchema.nullable().optional(),
   payableAccountId: idSchema.nullable().optional(),
   receivableAccountId: idSchema.nullable().optional(),
   notes: z.string().trim().max(1000).nullable().optional(),
@@ -87,7 +82,7 @@ const openingStockImportItemSchema = z.object({
   lotNumber: z.string().trim().min(1).max(120).default("OPENING"),
   expiresOn: z.coerce.date().nullable().optional(),
   quantity: positiveDecimalSchema,
-  unitCost: decimalLikeSchema.nullable().optional(),
+  unitCost: nonNegativeDecimalLikeSchema.nullable().optional(),
   notes: z.string().trim().max(500).nullable().optional(),
 });
 

@@ -19,7 +19,6 @@ type QuotationItemInput = {
   quantity: string | number;
   unitPrice: string | number;
   discount?: string | number;
-  taxAmount?: string | number;
 };
 
 type OrderItemInput = {
@@ -260,11 +259,40 @@ const ensureProductTarget = async (
   }
 };
 
-const quotationItemData = (item: QuotationItemInput) => {
+const roundMoney = (value: number) => Math.round(value * 10000) / 10000;
+
+const taxAmountFor = async (
+  tx: Prisma.TransactionClient,
+  firmId: string,
+  taxRateId: string | null | undefined,
+  taxableAmount: number
+) => {
+  if (!taxRateId || taxableAmount <= 0) {
+    return 0;
+  }
+
+  const taxRate = await tx.taxRate.findFirst({
+    where: { id: taxRateId, firmId, isActive: true },
+    select: { rate: true },
+  });
+
+  if (!taxRate) {
+    throw new BadRequestError("Tax rate does not belong to this firm");
+  }
+
+  return roundMoney((taxableAmount * Number(taxRate.rate)) / 100);
+};
+
+const quotationItemData = async (
+  tx: Prisma.TransactionClient,
+  firmId: string,
+  item: QuotationItemInput
+) => {
   const quantity = Number(item.quantity);
   const unitPrice = Number(item.unitPrice);
   const discount = Number(item.discount ?? 0);
-  const taxAmount = Number(item.taxAmount ?? 0);
+  const taxableAmount = quantity * unitPrice - discount;
+  const taxAmount = await taxAmountFor(tx, firmId, item.taxRateId, taxableAmount);
   const lineTotal = quantity * unitPrice - discount + taxAmount;
 
   if (lineTotal < 0) {
@@ -305,7 +333,11 @@ const orderItemData = (item: OrderItemInput) => {
   };
 };
 
-const invoiceItemData = (item: InvoiceItemInput) => quotationItemData(item);
+const invoiceItemData = (
+  tx: Prisma.TransactionClient,
+  firmId: string,
+  item: InvoiceItemInput
+) => quotationItemData(tx, firmId, item);
 
 const recalculateQuotation = async (tx: Prisma.TransactionClient, quotationId: string) => {
   const quotation = await tx.salesQuotation.findUnique({
@@ -446,6 +478,42 @@ const ensureEditableInvoice = (status: string) => {
   }
 };
 
+const assertStatusTransition = (
+  current: string,
+  next: string,
+  transitions: Record<string, string[]>,
+  label: string
+) => {
+  if (current === next) {
+    throw new BadRequestError(`${label} is already ${next}`);
+  }
+
+  if (!transitions[current]?.includes(next)) {
+    throw new BadRequestError(`Cannot transition ${label} from ${current} to ${next}`);
+  }
+};
+
+const quotationTransitions: Record<string, string[]> = {
+  DRAFT: ["SENT", "CANCELLED"],
+  SENT: ["ACCEPTED", "REJECTED", "EXPIRED", "CANCELLED"],
+  ACCEPTED: ["FULFILLED"],
+};
+
+const orderTransitions: Record<string, string[]> = {
+  DRAFT: ["APPROVED", "CANCELLED"],
+  PENDING: ["APPROVED", "CANCELLED"],
+  APPROVED: ["PARTIALLY_FULFILLED", "FULFILLED", "CANCELLED"],
+  PARTIALLY_FULFILLED: ["FULFILLED", "CANCELLED"],
+};
+
+const invoiceTransitions: Record<string, string[]> = {
+  DRAFT: ["ISSUED", "CANCELLED"],
+  ISSUED: ["OVERDUE", "CANCELLED", "VOID"],
+  OVERDUE: ["PARTIALLY_PAID", "PAID", "CANCELLED", "VOID"],
+  PARTIALLY_PAID: ["PAID", "VOID"],
+  PAID: ["VOID"],
+};
+
 export const createQuotation: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
   const member = await requireFirmOwner(req.params.firmId, user.id);
@@ -472,7 +540,10 @@ export const createQuotation: RequestHandler = async (req, res) => {
       for (const item of req.body.items ?? []) {
         await ensureProductTarget(tx, req.params.firmId, item.productId, item.variantId, item.taxRateId);
         await tx.salesQuotationItem.create({
-          data: { salesQuotationId: created.id, ...quotationItemData(item) },
+          data: {
+            salesQuotationId: created.id,
+            ...(await quotationItemData(tx, req.params.firmId, item)),
+          },
         });
       }
 
@@ -594,6 +665,7 @@ export const deleteQuotation: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
   await requireFirmOwner(req.params.firmId, user.id);
   const existing = await ensureQuotationInFirm(req.params.firmId, req.params.quotationId);
+  assertStatusTransition(existing.status, "CANCELLED", quotationTransitions, "quotation");
 
   const quotation = await prisma.salesQuotation.update({
     where: { id: existing.id },
@@ -610,6 +682,7 @@ export const updateQuotationStatus: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
   await requireFirmOwner(req.params.firmId, user.id);
   const existing = await ensureQuotationInFirm(req.params.firmId, req.params.quotationId);
+  assertStatusTransition(existing.status, req.body.status, quotationTransitions, "quotation");
 
   const quotation = await prisma.salesQuotation.update({
     where: { id: existing.id },
@@ -654,6 +727,14 @@ export const convertQuotationToInvoice: RequestHandler = async (req, res) => {
 
     if (!quotation) {
       throw new NotFoundError("Quotation not found");
+    }
+
+    if (quotation.status !== "ACCEPTED") {
+      throw new BadRequestError("Only accepted quotations can be converted to invoices");
+    }
+
+    if (quotation.validUntil && quotation.validUntil < new Date()) {
+      throw new BadRequestError("Expired quotations cannot be converted to invoices");
     }
 
     if (quotation.items.length === 0) {
@@ -765,7 +846,10 @@ export const addQuotationItem: RequestHandler = async (req, res) => {
   const quotation = await prisma.$transaction(async (tx) => {
     await ensureProductTarget(tx, req.params.firmId, req.body.productId, req.body.variantId, req.body.taxRateId);
     await tx.salesQuotationItem.create({
-      data: { salesQuotationId: existing.id, ...quotationItemData(req.body) },
+      data: {
+        salesQuotationId: existing.id,
+        ...(await quotationItemData(tx, req.params.firmId, req.body)),
+      },
     });
     return recalculateQuotation(tx, existing.id);
   });
@@ -800,7 +884,7 @@ export const updateQuotationItem: RequestHandler = async (req, res) => {
     );
     await tx.salesQuotationItem.update({
       where: { id: item.id },
-      data: quotationItemData(nextItem),
+      data: await quotationItemData(tx, req.params.firmId, nextItem),
     });
     return recalculateQuotation(tx, existing.id);
   });
@@ -847,7 +931,10 @@ export const replaceQuotationItems: RequestHandler = async (req, res) => {
     for (const item of req.body.items) {
       await ensureProductTarget(tx, req.params.firmId, item.productId, item.variantId, item.taxRateId);
       await tx.salesQuotationItem.create({
-        data: { salesQuotationId: existing.id, ...quotationItemData(item) },
+        data: {
+          salesQuotationId: existing.id,
+          ...(await quotationItemData(tx, req.params.firmId, item)),
+        },
       });
     }
 
@@ -1001,6 +1088,7 @@ export const deleteOrder: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
   await requireFirmOwner(req.params.firmId, user.id);
   const existing = await ensureOrderInFirm(req.params.firmId, req.params.orderId);
+  assertStatusTransition(existing.status, "CANCELLED", orderTransitions, "sales order");
 
   const order = await prisma.salesOrder.update({
     where: { id: existing.id },
@@ -1017,6 +1105,7 @@ export const updateOrderStatus: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
   await requireFirmOwner(req.params.firmId, user.id);
   const existing = await ensureOrderInFirm(req.params.firmId, req.params.orderId);
+  assertStatusTransition(existing.status, req.body.status, orderTransitions, "sales order");
 
   const order = await prisma.salesOrder.update({
     where: { id: existing.id },
@@ -1037,7 +1126,11 @@ export const approveOrder: RequestHandler = async (req, res) => {
 export const convertOrderToInvoice: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
   const member = await requireFirmOwner(req.params.firmId, user.id);
-  await ensureOrderInFirm(req.params.firmId, req.params.orderId);
+  const existing = await ensureOrderInFirm(req.params.firmId, req.params.orderId);
+
+  if (existing.status !== "APPROVED") {
+    throw new BadRequestError("Only approved sales orders can be converted to invoices");
+  }
 
   const invoice = await prisma.$transaction(async (tx) => {
     const order = await tx.salesOrder.findFirst({
@@ -1244,7 +1337,10 @@ export const createInvoice: RequestHandler = async (req, res) => {
       for (const item of req.body.items ?? []) {
         await ensureProductTarget(tx, req.params.firmId, item.productId, item.variantId, item.taxRateId);
         await tx.salesInvoiceItem.create({
-          data: { salesInvoiceId: created.id, ...invoiceItemData(item) },
+          data: {
+            salesInvoiceId: created.id,
+            ...(await invoiceItemData(tx, req.params.firmId, item)),
+          },
         });
       }
 
@@ -1387,6 +1483,11 @@ export const deleteInvoice: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
   await requireFirmOwner(req.params.firmId, user.id);
   const existing = await ensureInvoiceInFirm(req.params.firmId, req.params.invoiceId);
+  assertStatusTransition(existing.status, "CANCELLED", invoiceTransitions, "sales invoice");
+
+  if (existing.journalEntryId) {
+    throw new BadRequestError("Posted invoices must be voided instead of cancelled");
+  }
 
   const invoice = await prisma.salesInvoice.update({
     where: { id: existing.id },
@@ -1403,6 +1504,11 @@ export const updateInvoiceStatus: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
   await requireFirmOwner(req.params.firmId, user.id);
   const existing = await ensureInvoiceInFirm(req.params.firmId, req.params.invoiceId);
+  assertStatusTransition(existing.status, req.body.status, invoiceTransitions, "sales invoice");
+
+  if (req.body.status === "CANCELLED" && existing.journalEntryId) {
+    throw new BadRequestError("Posted invoices must be voided instead of cancelled");
+  }
 
   const invoice = await prisma.salesInvoice.update({
     where: { id: existing.id },
@@ -1432,6 +1538,10 @@ export const postInvoice: RequestHandler = async (req, res) => {
 
   if (existing.journalEntryId) {
     throw new ConflictError("Sales invoice has already been posted");
+  }
+
+  if (["CANCELLED", "VOID"].includes(existing.status)) {
+    throw new BadRequestError("Cancelled or void invoices cannot be posted");
   }
 
   const invoice = await prisma.$transaction(async (tx) => {
@@ -1568,13 +1678,18 @@ export const voidInvoice: RequestHandler = async (req, res) => {
   await requireFirmOwner(req.params.firmId, user.id);
   const existing = await ensureInvoiceInFirm(req.params.firmId, req.params.invoiceId);
 
+  if (!existing.journalEntryId) {
+    throw new BadRequestError("Only posted invoices can be voided");
+  }
+
+  const journalEntryId = existing.journalEntryId;
+  assertStatusTransition(existing.status, "VOID", invoiceTransitions, "sales invoice");
+
   const invoice = await prisma.$transaction(async (tx) => {
-    if (existing.journalEntryId) {
-      await tx.journalEntry.update({
-        where: { id: existing.journalEntryId },
-        data: { status: "VOID", voidedAt: new Date() },
-      });
-    }
+    await tx.journalEntry.update({
+      where: { id: journalEntryId },
+      data: { status: "VOID", voidedAt: new Date() },
+    });
 
     return tx.salesInvoice.update({
       where: { id: existing.id },
@@ -1675,7 +1790,10 @@ export const addInvoiceItem: RequestHandler = async (req, res) => {
   const invoice = await prisma.$transaction(async (tx) => {
     await ensureProductTarget(tx, req.params.firmId, req.body.productId, req.body.variantId, req.body.taxRateId);
     await tx.salesInvoiceItem.create({
-      data: { salesInvoiceId: existing.id, ...invoiceItemData(req.body) },
+      data: {
+        salesInvoiceId: existing.id,
+        ...(await invoiceItemData(tx, req.params.firmId, req.body)),
+      },
     });
     return recalculateInvoice(tx, existing.id);
   });
@@ -1710,7 +1828,7 @@ export const updateInvoiceItem: RequestHandler = async (req, res) => {
     );
     await tx.salesInvoiceItem.update({
       where: { id: item.id },
-      data: invoiceItemData(nextItem),
+      data: await invoiceItemData(tx, req.params.firmId, nextItem),
     });
     return recalculateInvoice(tx, existing.id);
   });
@@ -1757,7 +1875,10 @@ export const replaceInvoiceItems: RequestHandler = async (req, res) => {
     for (const item of req.body.items) {
       await ensureProductTarget(tx, req.params.firmId, item.productId, item.variantId, item.taxRateId);
       await tx.salesInvoiceItem.create({
-        data: { salesInvoiceId: existing.id, ...invoiceItemData(item) },
+        data: {
+          salesInvoiceId: existing.id,
+          ...(await invoiceItemData(tx, req.params.firmId, item)),
+        },
       });
     }
 

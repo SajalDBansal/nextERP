@@ -16,6 +16,7 @@ import {
   verifyEmail,
 } from "../controllers/auth.controller";
 import { authMiddleware } from "../middlewares/authMiddleware";
+import { authRateLimit } from "../middlewares/rateLimitMiddleware";
 import { validateRequest } from "../middlewares/validateRequest";
 import { asyncHandler } from "../utils/asyncWrapper";
 import {
@@ -34,30 +35,35 @@ import {
 const authRouter: Router = Router();
 
 authRouter.post("/register", validateRequest({ body: registerSchema }), asyncHandler(register));
-authRouter.post("/login", validateRequest({ body: loginSchema }), asyncHandler(login));
+authRouter.post("/login", authRateLimit, validateRequest({ body: loginSchema }), asyncHandler(login));
 authRouter.post("/logout", authMiddleware, asyncHandler(logout));
 authRouter.post(
   "/refresh-token",
+  authRateLimit,
   validateRequest({ body: refreshTokenSchema }),
   asyncHandler(refreshToken)
 );
 authRouter.post(
   "/forgot-password",
+  authRateLimit,
   validateRequest({ body: forgotPasswordSchema }),
   asyncHandler(forgotPassword)
 );
 authRouter.post(
   "/reset-password",
+  authRateLimit,
   validateRequest({ body: resetPasswordSchema }),
   asyncHandler(resetPassword)
 );
 authRouter.post(
   "/verify-email",
+  authRateLimit,
   validateRequest({ body: verifyEmailSchema }),
   asyncHandler(verifyEmail)
 );
 authRouter.post(
   "/resend-verification",
+  authRateLimit,
   validateRequest({ body: resendVerificationSchema }),
   asyncHandler(resendVerification)
 );

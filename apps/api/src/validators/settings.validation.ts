@@ -1,6 +1,5 @@
 import { z } from "zod";
-
-const idSchema = z.string().min(1);
+import { idSchema } from "./common";
 const jsonObjectSchema = z.record(z.string(), z.unknown());
 
 export const firmParamsSchema = z.object({ firmId: idSchema });

@@ -77,7 +77,9 @@ const csvEscape = (value: unknown) => {
         ? JSON.stringify(value)
         : String(value);
 
-  return /[",\n\r]/.test(stringValue) ? `"${stringValue.replace(/"/g, '""')}"` : stringValue;
+  const safeValue = /^[=+\-@]/.test(stringValue) ? `'${stringValue}` : stringValue;
+
+  return /[",\n\r]/.test(safeValue) ? `"${safeValue.replace(/"/g, '""')}"` : safeValue;
 };
 
 const sendCsv = (
@@ -282,7 +284,6 @@ export const importProducts: RequestHandler = async (req, res) => {
         ...item,
         firmId: req.params.firmId,
       })),
-      skipDuplicates: true,
     });
 
     await invalidateImportCaches(req.params.firmId);
@@ -304,7 +305,6 @@ export const importParties: RequestHandler = async (req, res) => {
         ...item,
         firmId: req.params.firmId,
       })),
-      skipDuplicates: true,
     });
 
     await invalidateImportCaches(req.params.firmId);
@@ -326,7 +326,6 @@ export const importAccounts: RequestHandler = async (req, res) => {
         ...item,
         firmId: req.params.firmId,
       })),
-      skipDuplicates: true,
     });
 
     await invalidateImportCaches(req.params.firmId);
@@ -359,31 +358,24 @@ export const importOpeningStock: RequestHandler = async (req, res) => {
         },
         select: { id: true },
       });
-      const lot = existingLot
-        ? await tx.stockLot.update({
-            where: { id: existingLot.id },
-            data: {
-              quantityOnHand: { increment: item.quantity },
-              ...(item.locationId !== undefined ? { locationId: item.locationId } : {}),
-              ...(item.expiresOn !== undefined ? { expiresOn: item.expiresOn } : {}),
-              ...(item.unitCost !== undefined ? { unitCost: item.unitCost } : {}),
-            },
-            select: { id: true },
-          })
-        : await tx.stockLot.create({
-            data: {
-              firmId: req.params.firmId,
-              productId: item.productId,
-              variantId: item.variantId,
-              warehouseId: item.warehouseId,
-              locationId: item.locationId,
-              lotNumber: item.lotNumber,
-              expiresOn: item.expiresOn,
-              quantityOnHand: item.quantity,
-              unitCost: item.unitCost,
-            },
-            select: { id: true },
-          });
+      if (existingLot) {
+        throw new ConflictError("Opening stock already exists for one or more product/warehouse/lots");
+      }
+
+      const lot = await tx.stockLot.create({
+        data: {
+          firmId: req.params.firmId,
+          productId: item.productId,
+          variantId: item.variantId,
+          warehouseId: item.warehouseId,
+          locationId: item.locationId,
+          lotNumber: item.lotNumber,
+          expiresOn: item.expiresOn,
+          quantityOnHand: item.quantity,
+          unitCost: item.unitCost,
+        },
+        select: { id: true },
+      });
 
       await tx.stockMovement.create({
         data: {

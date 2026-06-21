@@ -1,6 +1,5 @@
 import { z } from "zod";
-
-const idSchema = z.string().min(1);
+import { idSchema } from "./common";
 const uniqueIdArray = z.array(idSchema).max(200).transform((ids) => Array.from(new Set(ids)));
 const resourceSchema = z
   .string()

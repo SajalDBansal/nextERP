@@ -2,7 +2,7 @@ import type { RequestHandler } from "express";
 import { Prisma, prisma } from "@repo/database";
 import { cache } from "../services/cache.service";
 import { ensureAuthUser, requireFirmMember, requireFirmOwner } from "../services/firmAccess.service";
-import { ConflictError, NotFoundError } from "../utils/apiError";
+import { BadRequestError, ConflictError, NotFoundError } from "../utils/apiError";
 
 const CACHE_TTL_SECONDS = 60;
 
@@ -265,6 +265,10 @@ export const deleteBillFormat: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
   await requireFirmOwner(req.params.firmId, user.id);
   const existing = await getBillFormatInFirm(req.params.firmId, req.params.formatId);
+
+  if (existing.isDefault) {
+    throw new BadRequestError("Default bill format cannot be deleted");
+  }
 
   await prisma.billFormat.delete({ where: { id: existing.id } });
   await invalidateSettingsCache(req.params.firmId);

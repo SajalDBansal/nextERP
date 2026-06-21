@@ -1,21 +1,11 @@
 import { z } from "zod";
-
-const idSchema = z.string().min(1);
+import {
+  idSchema,
+  nonNegativeDecimalLikeSchema,
+  positiveDecimalLikeSchema as positiveDecimalSchema,
+  signedDecimalLikeSchema,
+} from "./common";
 const codeSchema = z.string().trim().toUpperCase().min(1).max(40);
-const decimalLikeSchema = z.union([
-  z.number().finite(),
-  z
-    .string()
-    .trim()
-    .regex(/^-?\d+(\.\d{1,4})?$/, "Must be a decimal value with up to 4 places"),
-]);
-const positiveDecimalSchema = z.union([
-  z.number().positive(),
-  z
-    .string()
-    .trim()
-    .regex(/^\d+(\.\d{1,4})?$/, "Must be a positive decimal value"),
-]);
 
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -99,14 +89,14 @@ export const createStockLotSchema = z.object({
   locationId: idSchema.nullable().optional(),
   lotNumber: z.string().trim().min(1).max(120),
   expiresOn: z.coerce.date().nullable().optional(),
-  unitCost: decimalLikeSchema.nullable().optional(),
+  unitCost: nonNegativeDecimalLikeSchema.nullable().optional(),
 });
 
 export const updateStockLotSchema = z
   .object({
     locationId: idSchema.nullable().optional(),
     expiresOn: z.coerce.date().nullable().optional(),
-    unitCost: decimalLikeSchema.nullable().optional(),
+    unitCost: nonNegativeDecimalLikeSchema.nullable().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, "At least one field is required");
 
@@ -134,8 +124,8 @@ export const stockMovementListQuerySchema = paginationQuerySchema.extend({
 
 const adjustmentItemSchema = z.object({
   lotId: idSchema,
-  quantity: decimalLikeSchema.refine((value) => Number(value) !== 0, "Quantity cannot be zero"),
-  unitCost: decimalLikeSchema.nullable().optional(),
+  quantity: signedDecimalLikeSchema.refine((value) => Number(value) !== 0, "Quantity cannot be zero"),
+  unitCost: nonNegativeDecimalLikeSchema.nullable().optional(),
   notes: z.string().trim().max(500).nullable().optional(),
 });
 
@@ -167,7 +157,7 @@ const openingStockItemSchema = z.object({
   lotNumber: z.string().trim().min(1).max(120),
   expiresOn: z.coerce.date().nullable().optional(),
   quantity: positiveDecimalSchema,
-  unitCost: decimalLikeSchema.nullable().optional(),
+  unitCost: nonNegativeDecimalLikeSchema.nullable().optional(),
   notes: z.string().trim().max(500).nullable().optional(),
 });
 

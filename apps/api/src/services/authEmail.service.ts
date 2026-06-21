@@ -25,6 +25,13 @@ export const createVerificationToken = async (
   userId: string,
   email: string
 ): Promise<string> => {
+  const activeTokenKey = `verify-email-active:${userId}:${email}`;
+  const activeToken = await cache.get(activeTokenKey);
+
+  if (activeToken) {
+    return activeToken;
+  }
+
   const token = createRandomToken(32);
 
   await cache.set(
@@ -32,6 +39,7 @@ export const createVerificationToken = async (
     JSON.stringify({ userId, email }),
     config.EMAIL_TOKEN_TTL_SECONDS
   );
+  await cache.set(activeTokenKey, token, config.EMAIL_TOKEN_TTL_SECONDS);
 
   return token;
 };

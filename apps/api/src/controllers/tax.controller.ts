@@ -76,7 +76,7 @@ const invalidateTaxCache = async (firmId: string) => {
 const ensureTaxRateInFirm = async (firmId: string, taxRateId: string) => {
   const taxRate = await prisma.taxRate.findFirst({
     where: { id: taxRateId, firmId },
-    select: { id: true },
+    select: { id: true, startsOn: true, endsOn: true },
   });
 
   if (!taxRate) {
@@ -209,7 +209,10 @@ export const updateTaxRate: RequestHandler = async (req, res) => {
   await requireFirmOwner(req.params.firmId, user.id);
   const existingTaxRate = await ensureTaxRateInFirm(req.params.firmId, req.params.taxRateId);
   await ensureTaxAccountInFirm(req.params.firmId, req.body.taxAccountId);
-  validateDateRange(req.body.startsOn, req.body.endsOn);
+  validateDateRange(
+    req.body.startsOn !== undefined ? req.body.startsOn : existingTaxRate.startsOn,
+    req.body.endsOn !== undefined ? req.body.endsOn : existingTaxRate.endsOn
+  );
 
   try {
     const taxRate = await prisma.taxRate.update({

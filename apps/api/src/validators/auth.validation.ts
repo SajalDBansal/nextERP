@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { idSchema } from "./common";
 
 const passwordSchema = z
   .string()
@@ -50,5 +51,5 @@ export const changePasswordSchema = z.object({
 });
 
 export const sessionParamsSchema = z.object({
-  sessionId: z.string().min(1),
+  sessionId: idSchema,
 });

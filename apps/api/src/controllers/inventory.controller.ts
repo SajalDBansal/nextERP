@@ -758,31 +758,24 @@ export const createOpeningStock: RequestHandler = async (req, res) => {
         item.warehouseId,
         item.lotNumber
       );
-      const lot = existingLot
-        ? await tx.stockLot.update({
-          where: { id: existingLot.id },
-          data: {
-            quantityOnHand: { increment: quantity },
-            locationId: item.locationId,
-            expiresOn: item.expiresOn,
-            unitCost: item.unitCost ?? existingLot.unitCost,
-          },
-          select: { id: true },
-        })
-        : await tx.stockLot.create({
-          data: {
-            firmId: req.params.firmId,
-            productId: item.productId,
-            variantId: item.variantId,
-            warehouseId: item.warehouseId,
-            locationId: item.locationId,
-            lotNumber: item.lotNumber,
-            expiresOn: item.expiresOn,
-            quantityOnHand: quantity,
-            unitCost: item.unitCost,
-          },
-          select: { id: true },
-        });
+      if (existingLot) {
+        throw new ConflictError("Opening stock already exists for one or more product/warehouse/lots");
+      }
+
+      const lot = await tx.stockLot.create({
+        data: {
+          firmId: req.params.firmId,
+          productId: item.productId,
+          variantId: item.variantId,
+          warehouseId: item.warehouseId,
+          locationId: item.locationId,
+          lotNumber: item.lotNumber,
+          expiresOn: item.expiresOn,
+          quantityOnHand: quantity,
+          unitCost: item.unitCost,
+        },
+        select: { id: true },
+      });
 
       const movement = await tx.stockMovement.create({
         data: {
@@ -911,6 +904,13 @@ export const createStockTransfer: RequestHandler = async (req, res) => {
 
       if (!sourceLot) {
         throw new NotFoundError("Stock lot not found");
+      }
+
+      if (
+        sourceLot.warehouseId === item.toWarehouseId &&
+        (sourceLot.locationId ?? null) === (item.toLocationId ?? null)
+      ) {
+        throw new BadRequestError("Transfer source and destination cannot be the same");
       }
 
       await ensureStockTarget(

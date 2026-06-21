@@ -1,13 +1,5 @@
 import { z } from "zod";
-
-const idSchema = z.string().min(1);
-const decimalLikeSchema = z.union([
-  z.number().finite(),
-  z
-    .string()
-    .trim()
-    .regex(/^-?\d+(\.\d{1,4})?$/, "Must be a decimal value with up to 4 places"),
-]);
+import { idSchema, nonNegativeDecimalLikeSchema as decimalLikeSchema } from "./common";
 
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -60,7 +52,7 @@ export const purchaseBillItemDiscountParamsSchema = z.object({
   itemId: idSchema,
 });
 
-export const createDiscountSchema = z.object({
+const discountBodySchema = z.object({
   direction: z.enum(["GIVEN", "RECEIVED"]),
   scope: z.enum(["DOCUMENT", "ITEM"]),
   valueType: z.enum(["PERCENTAGE", "FIXED_AMOUNT"]),
@@ -79,10 +71,26 @@ export const createDiscountSchema = z.object({
   appliedAt: z.coerce.date().optional(),
 });
 
-export const updateDiscountSchema = createDiscountSchema.partial().refine(
-  (value) => Object.keys(value).length > 0,
-  "At least one field is required"
-);
+const percentageRange = (value: { valueType: string; value?: unknown; amount?: unknown }) =>
+  value.valueType !== "PERCENTAGE" ||
+  (Number(value.value) <= 100 && Number(value.amount) <= 100);
+
+export const createDiscountSchema = discountBodySchema.refine(percentageRange, {
+  message: "Percentage discounts cannot exceed 100",
+  path: ["value"],
+});
+
+export const updateDiscountSchema = discountBodySchema
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, "At least one field is required")
+  .refine((value) => value.valueType !== "PERCENTAGE" || value.value === undefined || Number(value.value) <= 100, {
+    message: "Percentage discounts cannot exceed 100",
+    path: ["value"],
+  })
+  .refine((value) => value.valueType !== "PERCENTAGE" || value.amount === undefined || Number(value.amount) <= 100, {
+    message: "Percentage discounts cannot exceed 100",
+    path: ["amount"],
+  });
 
 export const applyDiscountSchema = z.object({
   valueType: z.enum(["PERCENTAGE", "FIXED_AMOUNT"]),
@@ -91,4 +99,7 @@ export const applyDiscountSchema = z.object({
   value: decimalLikeSchema,
   amount: decimalLikeSchema,
   appliedAt: z.coerce.date().optional(),
+}).refine(percentageRange, {
+  message: "Percentage discounts cannot exceed 100",
+  path: ["value"],
 });

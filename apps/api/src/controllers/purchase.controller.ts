@@ -22,7 +22,6 @@ type PurchaseOrderItemInput = {
 
 type PurchaseBillItemInput = PurchaseOrderItemInput & {
   taxRateId?: string | null;
-  taxAmount?: string | number;
 };
 
 const orderSelect = {
@@ -229,11 +228,40 @@ const orderItemData = (item: PurchaseOrderItemInput) => {
   };
 };
 
-const billItemData = (item: PurchaseBillItemInput) => {
+const roundMoney = (value: number) => Math.round(value * 10000) / 10000;
+
+const taxAmountFor = async (
+  tx: Prisma.TransactionClient,
+  firmId: string,
+  taxRateId: string | null | undefined,
+  taxableAmount: number
+) => {
+  if (!taxRateId || taxableAmount <= 0) {
+    return 0;
+  }
+
+  const taxRate = await tx.taxRate.findFirst({
+    where: { id: taxRateId, firmId, isActive: true },
+    select: { rate: true },
+  });
+
+  if (!taxRate) {
+    throw new BadRequestError("Tax rate does not belong to this firm");
+  }
+
+  return roundMoney((taxableAmount * Number(taxRate.rate)) / 100);
+};
+
+const billItemData = async (
+  tx: Prisma.TransactionClient,
+  firmId: string,
+  item: PurchaseBillItemInput
+) => {
   const quantity = Number(item.quantity);
   const unitCost = Number(item.unitCost);
   const discount = Number(item.discount ?? 0);
-  const taxAmount = Number(item.taxAmount ?? 0);
+  const taxableAmount = quantity * unitCost - discount;
+  const taxAmount = await taxAmountFor(tx, firmId, item.taxRateId, taxableAmount);
   const lineTotal = quantity * unitCost - discount + taxAmount;
 
   if (lineTotal < 0) {
@@ -347,6 +375,36 @@ const ensureEditableBill = (status: string) => {
   if (["ISSUED", "PARTIALLY_PAID", "PAID", "CANCELLED", "VOID"].includes(status)) {
     throw new BadRequestError("Purchase bill can no longer be modified");
   }
+};
+
+const assertStatusTransition = (
+  current: string,
+  next: string,
+  transitions: Record<string, string[]>,
+  label: string
+) => {
+  if (current === next) {
+    throw new BadRequestError(`${label} is already ${next}`);
+  }
+
+  if (!transitions[current]?.includes(next)) {
+    throw new BadRequestError(`Cannot transition ${label} from ${current} to ${next}`);
+  }
+};
+
+const orderTransitions: Record<string, string[]> = {
+  DRAFT: ["APPROVED", "CANCELLED"],
+  PENDING: ["APPROVED", "CANCELLED"],
+  APPROVED: ["PARTIALLY_FULFILLED", "FULFILLED", "CANCELLED"],
+  PARTIALLY_FULFILLED: ["FULFILLED", "CANCELLED"],
+};
+
+const billTransitions: Record<string, string[]> = {
+  DRAFT: ["ISSUED", "CANCELLED"],
+  ISSUED: ["OVERDUE", "CANCELLED", "VOID"],
+  OVERDUE: ["PARTIALLY_PAID", "PAID", "CANCELLED", "VOID"],
+  PARTIALLY_PAID: ["PAID", "VOID"],
+  PAID: ["VOID"],
 };
 
 export const createPurchaseOrder: RequestHandler = async (req, res) => {
@@ -485,6 +543,7 @@ export const deletePurchaseOrder: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
   await requireFirmOwner(req.params.firmId, user.id);
   const existing = await ensureOrderInFirm(req.params.firmId, req.params.orderId);
+  assertStatusTransition(existing.status, "CANCELLED", orderTransitions, "purchase order");
   const order = await prisma.purchaseOrder.update({
     where: { id: existing.id },
     data: { status: "CANCELLED" },
@@ -499,6 +558,7 @@ export const updatePurchaseOrderStatus: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
   await requireFirmOwner(req.params.firmId, user.id);
   const existing = await ensureOrderInFirm(req.params.firmId, req.params.orderId);
+  assertStatusTransition(existing.status, req.body.status, orderTransitions, "purchase order");
   const order = await prisma.purchaseOrder.update({
     where: { id: existing.id },
     data: { status: req.body.status },
@@ -517,7 +577,11 @@ export const approvePurchaseOrder: RequestHandler = async (req, res) => {
 export const convertPurchaseOrderToBill: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
   const member = await requireFirmOwner(req.params.firmId, user.id);
-  await ensureOrderInFirm(req.params.firmId, req.params.orderId);
+  const existing = await ensureOrderInFirm(req.params.firmId, req.params.orderId);
+
+  if (existing.status !== "APPROVED") {
+    throw new BadRequestError("Only approved purchase orders can be converted to bills");
+  }
 
   const bill = await prisma.$transaction(async (tx) => {
     const order = await tx.purchaseOrder.findFirst({
@@ -689,7 +753,10 @@ export const createPurchaseBill: RequestHandler = async (req, res) => {
       for (const item of req.body.items ?? []) {
         await ensureProductTarget(tx, req.params.firmId, item.productId, item.variantId, item.taxRateId);
         await tx.purchaseBillItem.create({
-          data: { purchaseBillId: created.id, ...billItemData(item) },
+          data: {
+            purchaseBillId: created.id,
+            ...(await billItemData(tx, req.params.firmId, item)),
+          },
         });
       }
 
@@ -828,6 +895,12 @@ export const deletePurchaseBill: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
   await requireFirmOwner(req.params.firmId, user.id);
   const existing = await ensureBillInFirm(req.params.firmId, req.params.billId);
+  assertStatusTransition(existing.status, "CANCELLED", billTransitions, "purchase bill");
+
+  if (existing.journalEntryId) {
+    throw new BadRequestError("Posted purchase bills must be voided instead of cancelled");
+  }
+
   const bill = await prisma.purchaseBill.update({
     where: { id: existing.id },
     data: { status: "CANCELLED" },
@@ -841,6 +914,12 @@ export const updatePurchaseBillStatus: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
   await requireFirmOwner(req.params.firmId, user.id);
   const existing = await ensureBillInFirm(req.params.firmId, req.params.billId);
+  assertStatusTransition(existing.status, req.body.status, billTransitions, "purchase bill");
+
+  if (req.body.status === "CANCELLED" && existing.journalEntryId) {
+    throw new BadRequestError("Posted purchase bills must be voided instead of cancelled");
+  }
+
   const bill = await prisma.purchaseBill.update({
     where: { id: existing.id },
     data: { status: req.body.status },
@@ -857,6 +936,10 @@ export const postPurchaseBill: RequestHandler = async (req, res) => {
 
   if (existing.journalEntryId) {
     throw new ConflictError("Purchase bill has already been posted");
+  }
+
+  if (["CANCELLED", "VOID"].includes(existing.status)) {
+    throw new BadRequestError("Cancelled or void purchase bills cannot be posted");
   }
 
   const bill = await prisma.$transaction(async (tx) => {
@@ -996,13 +1079,19 @@ export const voidPurchaseBill: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
   await requireFirmOwner(req.params.firmId, user.id);
   const existing = await ensureBillInFirm(req.params.firmId, req.params.billId);
+
+  if (!existing.journalEntryId) {
+    throw new BadRequestError("Only posted purchase bills can be voided");
+  }
+
+  const journalEntryId = existing.journalEntryId;
+  assertStatusTransition(existing.status, "VOID", billTransitions, "purchase bill");
+
   const bill = await prisma.$transaction(async (tx) => {
-    if (existing.journalEntryId) {
-      await tx.journalEntry.update({
-        where: { id: existing.journalEntryId },
-        data: { status: "VOID", voidedAt: new Date() },
-      });
-    }
+    await tx.journalEntry.update({
+      where: { id: journalEntryId },
+      data: { status: "VOID", voidedAt: new Date() },
+    });
     return tx.purchaseBill.update({
       where: { id: existing.id },
       data: { status: "VOID" },
@@ -1095,7 +1184,10 @@ export const addPurchaseBillItem: RequestHandler = async (req, res) => {
   const bill = await prisma.$transaction(async (tx) => {
     await ensureProductTarget(tx, req.params.firmId, req.body.productId, req.body.variantId, req.body.taxRateId);
     await tx.purchaseBillItem.create({
-      data: { purchaseBillId: existing.id, ...billItemData(req.body) },
+      data: {
+        purchaseBillId: existing.id,
+        ...(await billItemData(tx, req.params.firmId, req.body)),
+      },
     });
     return recalculateBill(tx, existing.id);
   });
@@ -1125,7 +1217,10 @@ export const updatePurchaseBillItem: RequestHandler = async (req, res) => {
       nextItem.variantId,
       nextItem.taxRateId
     );
-    await tx.purchaseBillItem.update({ where: { id: item.id }, data: billItemData(nextItem) });
+    await tx.purchaseBillItem.update({
+      where: { id: item.id },
+      data: await billItemData(tx, req.params.firmId, nextItem),
+    });
     return recalculateBill(tx, existing.id);
   });
   await invalidatePurchaseCache(req.params.firmId);
@@ -1164,7 +1259,10 @@ export const replacePurchaseBillItems: RequestHandler = async (req, res) => {
     for (const item of req.body.items) {
       await ensureProductTarget(tx, req.params.firmId, item.productId, item.variantId, item.taxRateId);
       await tx.purchaseBillItem.create({
-        data: { purchaseBillId: existing.id, ...billItemData(item) },
+        data: {
+          purchaseBillId: existing.id,
+          ...(await billItemData(tx, req.params.firmId, item)),
+        },
       });
     }
     return recalculateBill(tx, existing.id);

@@ -1,6 +1,5 @@
 import { z } from "zod";
-
-const idSchema = z.string().min(1);
+import { idSchema, nonNegativeDecimalLikeSchema as decimalLikeSchema } from "./common";
 const nullableIdSchema = idSchema.nullable().optional();
 const slugSchema = z
   .string()
@@ -11,14 +10,6 @@ const slugSchema = z
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must contain lowercase letters, numbers, and hyphens");
 const codeSchema = z.string().trim().toUpperCase().min(1).max(40);
 const skuSchema = z.string().trim().toUpperCase().min(1).max(80);
-const decimalLikeSchema = z.union([
-  z.number().finite(),
-  z
-    .string()
-    .trim()
-    .regex(/^-?\d+(\.\d{1,4})?$/, "Must be a decimal value with up to 4 places"),
-]);
-
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -50,7 +41,7 @@ export const variantParamsSchema = z.object({
 });
 
 export const categoryListQuerySchema = paginationQuerySchema.extend({
-  parentId: z.string().min(1).optional(),
+  parentId: idSchema.optional(),
   search: z.string().trim().min(1).max(120).optional(),
 });
 
@@ -80,7 +71,7 @@ export const updateUnitSchema = createUnitSchema.partial().refine(
 export const productListQuerySchema = paginationQuerySchema.extend({
   type: z.enum(["STOCKED", "NON_STOCKED", "SERVICE", "BUNDLE"]).optional(),
   status: z.enum(["DRAFT", "ACTIVE", "INACTIVE", "DISCONTINUED"]).optional(),
-  categoryId: z.string().min(1).optional(),
+  categoryId: idSchema.optional(),
   search: z.string().trim().min(1).max(120).optional(),
 });
 
@@ -90,8 +81,8 @@ export const productSearchQuerySchema = paginationQuerySchema.extend({
 });
 
 export const productLedgerQuerySchema = paginationQuerySchema.extend({
-  variantId: z.string().min(1).optional(),
-  warehouseId: z.string().min(1).optional(),
+  variantId: idSchema.optional(),
+  warehouseId: idSchema.optional(),
 });
 
 export const createProductSchema = z.object({

@@ -10,7 +10,7 @@ const miscellaneousRouter: Router = Router()
 miscellaneousRouter.use(authMiddleware);
 
 miscellaneousRouter.post(
-    "/invitations/accept",
+    "/accept",
     validateRequest({ body: acceptInvitationSchema }),
     asyncHandler(acceptInvitation)
 );

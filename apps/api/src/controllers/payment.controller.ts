@@ -117,6 +117,21 @@ const ensurePaymentInFirm = async (firmId: string, paymentId: string) => {
   return payment;
 };
 
+const paymentTransitions: Record<string, string[]> = {
+  PENDING: ["CLEARED", "FAILED", "CANCELLED"],
+  FAILED: ["PENDING", "CANCELLED"],
+};
+
+const assertPaymentTransition = (current: string, next: string) => {
+  if (current === next) {
+    throw new BadRequestError(`Payment is already ${next}`);
+  }
+
+  if (!paymentTransitions[current]?.includes(next)) {
+    throw new BadRequestError(`Cannot transition payment from ${current} to ${next}`);
+  }
+};
+
 const ensureAssetAccount = async (firmId: string, accountId: string) => {
   const account = await prisma.account.findFirst({
     where: { id: accountId, firmId, type: "ASSET", isActive: true },
@@ -184,10 +199,10 @@ const validateAllocationTarget = async (
     }
     const invoice = await tx.salesInvoice.findFirst({
       where: { id: allocation.salesInvoiceId, firmId },
-      select: { id: true, partyId: true },
+      select: { id: true, partyId: true, balanceDue: true },
     });
     if (!invoice) throw new BadRequestError("Sales invoice does not belong to this firm");
-    return { partyId: invoice.partyId };
+    return { partyId: invoice.partyId, outstanding: Number(invoice.balanceDue) };
   }
 
   if (!allocation.purchaseBillId || allocation.salesInvoiceId) {
@@ -195,10 +210,10 @@ const validateAllocationTarget = async (
   }
   const bill = await tx.purchaseBill.findFirst({
     where: { id: allocation.purchaseBillId, firmId },
-    select: { id: true, partyId: true },
+    select: { id: true, partyId: true, balanceDue: true },
   });
   if (!bill) throw new BadRequestError("Purchase bill does not belong to this firm");
-  return { partyId: bill.partyId };
+  return { partyId: bill.partyId, outstanding: Number(bill.balanceDue) };
 };
 
 const createAllocation = async (
@@ -208,7 +223,33 @@ const createAllocation = async (
   direction: "IN" | "OUT",
   allocation: CreateAllocationInput
 ) => {
-  await validateAllocationTarget(tx, firmId, direction, allocation);
+  const target = await validateAllocationTarget(tx, firmId, direction, allocation);
+  const payment = await tx.payment.findFirst({
+    where: { id: paymentId, firmId },
+    select: { amount: true },
+  });
+
+  if (!payment) {
+    throw new NotFoundError("Payment not found");
+  }
+
+  const existingPaymentAllocations = await tx.paymentAllocation.findMany({
+    where: { paymentId },
+    select: { amount: true },
+  });
+  const allocatedForPayment = existingPaymentAllocations.reduce(
+    (total, existing) => total + Number(existing.amount),
+    0
+  );
+
+  if (allocatedForPayment + Number(allocation.amount) > Number(payment.amount)) {
+    throw new BadRequestError("Payment allocations cannot exceed the payment amount");
+  }
+
+  if (Number(allocation.amount) > target.outstanding) {
+    throw new BadRequestError("Allocation amount cannot exceed document outstanding balance");
+  }
+
   const created = await tx.paymentAllocation.create({
     data: {
       paymentId,
@@ -307,6 +348,7 @@ export const updatePayment: RequestHandler = async (req, res) => {
   await requireFirmOwner(req.params.firmId, user.id);
   const existing = await ensurePaymentInFirm(req.params.firmId, req.params.paymentId);
   if (existing.journalEntryId) throw new BadRequestError("Posted payments cannot be modified");
+  if (req.body.status !== undefined) assertPaymentTransition(existing.status, req.body.status);
   if (req.body.accountId) await ensureAssetAccount(req.params.firmId, req.body.accountId);
   await ensurePartyInFirm(req.params.firmId, req.body.partyId);
   try {
@@ -337,6 +379,8 @@ export const deletePayment: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
   await requireFirmOwner(req.params.firmId, user.id);
   const existing = await ensurePaymentInFirm(req.params.firmId, req.params.paymentId);
+  if (existing.journalEntryId) throw new BadRequestError("Posted payments cannot be cancelled");
+  assertPaymentTransition(existing.status, "CANCELLED");
   const payment = await prisma.$transaction(async (tx) => {
     const allocations = await tx.paymentAllocation.findMany({
       where: { paymentId: existing.id },
@@ -478,11 +522,38 @@ export const updatePaymentAllocation: RequestHandler = async (req, res) => {
   const allocation = await prisma.$transaction(async (tx) => {
     const existing = await tx.paymentAllocation.findFirst({
       where: { id: req.params.allocationId, paymentId: payment.id },
-      select: { id: true, salesInvoiceId: true, purchaseBillId: true },
+      select: { id: true, salesInvoiceId: true, purchaseBillId: true, amount: true },
     });
     if (!existing) throw new NotFoundError("Payment allocation not found");
     const nextAllocation = { ...existing, ...req.body };
-    await validateAllocationTarget(tx, req.params.firmId, payment.direction, nextAllocation);
+    const target = await validateAllocationTarget(tx, req.params.firmId, payment.direction, nextAllocation);
+    const paymentRow = await tx.payment.findFirst({
+      where: { id: payment.id, firmId: req.params.firmId },
+      select: { amount: true },
+    });
+
+    if (!paymentRow) throw new NotFoundError("Payment not found");
+
+    const otherAllocations = await tx.paymentAllocation.findMany({
+      where: { paymentId: payment.id, id: { not: existing.id } },
+      select: { amount: true },
+    });
+    const otherTotal = otherAllocations.reduce((total, allocation) => total + Number(allocation.amount), 0);
+    const nextAmount = Number(nextAllocation.amount);
+
+    if (otherTotal + nextAmount > Number(paymentRow.amount)) {
+      throw new BadRequestError("Payment allocations cannot exceed the payment amount");
+    }
+
+    const sameTarget =
+      existing.salesInvoiceId === nextAllocation.salesInvoiceId &&
+      existing.purchaseBillId === nextAllocation.purchaseBillId;
+    const maxTargetAmount = target.outstanding + (sameTarget ? Number(existing.amount) : 0);
+
+    if (nextAmount > maxTargetAmount) {
+      throw new BadRequestError("Allocation amount cannot exceed document outstanding balance");
+    }
+
     const updated = await tx.paymentAllocation.update({
       where: { id: existing.id },
       data: {
