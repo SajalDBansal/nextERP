@@ -32,6 +32,10 @@ export const globalErrorMiddleware: ErrorRequestHandler = (error, _req, res, _ne
     normalizedError = new BadRequestError("Request body is too large");
   }
 
+  if (error?.code === "LIMIT_FILE_SIZE") {
+    normalizedError = new BadRequestError("Uploaded file is too large");
+  }
+
   if (!(normalizedError instanceof ApiError)) {
     normalizedError = new ApiError(
       500,

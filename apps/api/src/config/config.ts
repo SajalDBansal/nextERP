@@ -24,6 +24,18 @@ const config = {
   EMAIL_TOKEN_TTL_SECONDS: Number(process.env.EMAIL_TOKEN_TTL_SECONDS) || 60 * 30,
   RESET_TOKEN_TTL_SECONDS: Number(process.env.RESET_TOKEN_TTL_SECONDS) || 60 * 15,
   BCRYPT_SALT_ROUNDS: Number(process.env.BCRYPT_SALT_ROUNDS) || 12,
+  R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID,
+  R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
+  R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
+  R2_BUCKET: process.env.R2_BUCKET,
+  R2_PUBLIC_BASE_URL: process.env.R2_PUBLIC_BASE_URL,
+  R2_SIGNED_URL_TTL_SECONDS:
+    Number(process.env.R2_SIGNED_URL_TTL_SECONDS) || 60 * 15,
+  UPLOAD_MAX_BYTES: Number(process.env.UPLOAD_MAX_BYTES) || 10 * 1024 * 1024,
+  EMAIL_PROVIDER: process.env.EMAIL_PROVIDER || "console",
+  EMAIL_FROM: process.env.EMAIL_FROM || "Invento <no-reply@invento.local>",
+  EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO,
+  RESEND_API_KEY: process.env.RESEND_API_KEY,
 };
 
 export default config;

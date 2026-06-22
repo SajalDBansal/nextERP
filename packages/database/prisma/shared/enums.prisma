@@ -176,3 +176,56 @@ enum ReportType {
   TAX
   AUDIT
 }
+
+enum FileAssetKind {
+  GENERAL
+  FIRM_LOGO
+  BILL_FORMAT_LOGO
+  DOCUMENT_PDF
+  REPORT_EXPORT
+  IMPORT_SOURCE
+  IMPORT_ERROR
+  ATTACHMENT
+}
+
+enum AsyncJobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ExportFormat {
+  CSV
+  XLSX
+  PDF
+}
+
+enum ImportType {
+  PRODUCTS
+  PARTIES
+  OPENING_STOCK
+  ACCOUNTS
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  DELIVERED
+  FAILED
+  BOUNCED
+}
+
+enum DocumentDeliveryChannel {
+  EMAIL
+  DOWNLOAD
+}

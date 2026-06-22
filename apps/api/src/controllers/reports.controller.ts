@@ -1,7 +1,9 @@
 import type { RequestHandler } from "express";
 import { Prisma, prisma } from "@repo/database";
 import { cache } from "../services/cache.service";
+import { storeFileAsset } from "../services/fileAsset.service";
 import { ensureAuthUser, requireFirmMember, requireFirmOwner } from "../services/firmAccess.service";
+import { renderReportPdf } from "../services/pdfReport.service";
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, NotImplementedError } from "../utils/apiError";
 
 const CACHE_TTL_SECONDS = 60;
@@ -62,6 +64,8 @@ const dateWhere = (field: string, query: DateQuery) =>
 
 const round = (value: number) => Math.round(value * 10000) / 10000;
 const supportedExportTypes = new Set(["sales", "purchases", "inventory", "accounts", "tax", "discounts", "audit"]);
+const toInputJson = (value: unknown) =>
+  JSON.parse(JSON.stringify(value ?? null)) as Prisma.InputJsonValue;
 
 export const createReportView: RequestHandler = async (req, res) => {
   const user = ensureAuthUser(req);
@@ -689,6 +693,77 @@ export const exportReportXlsx: RequestHandler = async (req, _res) => {
 
 export const exportReportPdf: RequestHandler = async (req, _res) => {
   const user = ensureAuthUser(req);
-  await requireFirmMember(req.params.firmId, user.id);
-  throw new NotImplementedError("PDF exporter is not configured yet");
+  const member = await requireFirmMember(req.params.firmId, user.id);
+  const reportType = req.params.reportType;
+  const exportJob = await prisma.exportJob.create({
+    data: {
+      firmId: req.params.firmId,
+      reportType,
+      format: "PDF",
+      filters: toInputJson(req.query),
+      status: "PROCESSING",
+      requestedById: member.id,
+    },
+    select: { id: true },
+  });
+
+  try {
+    const data = await reportDataByType(
+      req.params.firmId,
+      reportType,
+      req.query as DateQuery,
+    );
+    const rows = flattenRows(data);
+    const pdf = await renderReportPdf({
+      title: `${reportType.toUpperCase()} report`,
+      rows,
+    });
+    const file = await storeFileAsset({
+      firmId: req.params.firmId,
+      kind: "REPORT_EXPORT",
+      body: pdf,
+      filename: `${reportType}-${Date.now()}.pdf`,
+      contentType: "application/pdf",
+      createdById: member.id,
+      ownerType: "ExportJob",
+      ownerId: exportJob.id,
+      metadata: {
+        reportType,
+        filters: toInputJson(req.query),
+        rowCount: rows.length,
+      },
+    });
+
+    await prisma.exportJob.update({
+      where: { id: exportJob.id },
+      data: {
+        status: "COMPLETED",
+        fileId: file.id,
+        rowCount: rows.length,
+        completedAt: new Date(),
+      },
+    });
+
+    _res.setHeader("Content-Type", "application/pdf");
+    _res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${reportType}.pdf"`,
+    );
+    _res.setHeader("X-Export-Job-Id", exportJob.id);
+    _res.setHeader("X-File-Id", file.id);
+    _res.send(pdf);
+  } catch (error) {
+    await prisma.exportJob
+      .update({
+        where: { id: exportJob.id },
+        data: {
+          status: "FAILED",
+          error: error instanceof Error ? error.message : "Unknown error",
+          completedAt: new Date(),
+        },
+      })
+      .catch(() => undefined);
+
+    throw error;
+  }
 };

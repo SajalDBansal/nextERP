@@ -11,10 +11,11 @@ model User {
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
 
-  createdFirms Firm[]       @relation("FirmCreatedBy")
-  memberships  FirmMember[]
-  sessions     Session[]
-  auditLogs    AuditLog[]   @relation("AuditActor")
+  createdFirms    Firm[]           @relation("FirmCreatedBy")
+  memberships     FirmMember[]
+  sessions        Session[]
+  auditLogs       AuditLog[]       @relation("AuditActor")
+  idempotencyKeys IdempotencyKey[]
 
   @@index([status])
   @@index([createdAt])

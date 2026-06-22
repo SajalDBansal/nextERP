@@ -22,6 +22,10 @@ model FirmMember {
   journalEntries     JournalEntry[]     @relation("JournalEntryCreatedBy")
   reportViews        ReportView[]       @relation("ReportViewCreatedBy")
   billFormats        BillFormat[]       @relation("BillFormatCreatedBy")
+  createdFileAssets  FileAsset[]        @relation("FileAssetCreatedBy")
+  requestedExports   ExportJob[]        @relation("ExportJobRequestedBy")
+  createdImports     ImportJob[]        @relation("ImportJobCreatedBy")
+  documentDeliveries DocumentDelivery[] @relation("DocumentDeliveryRequestedBy")
 
   @@unique([firmId, userId])
   @@index([firmId, status])

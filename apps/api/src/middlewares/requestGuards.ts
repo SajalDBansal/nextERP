@@ -3,7 +3,11 @@ import { BadRequestError, MethodNotAllowedError, UnsupportedMediaTypeError } fro
 
 const bodyMethods = new Set(["POST", "PUT", "PATCH"]);
 const writableMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const allowedBodyTypes = ["application/json", "application/x-www-form-urlencoded"];
+const allowedBodyTypes = [
+  "application/json",
+  "application/x-www-form-urlencoded",
+  "multipart/form-data",
+];
 
 export const securityHeaders: RequestHandler = (_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");

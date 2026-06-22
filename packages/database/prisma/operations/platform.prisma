@@ -1,0 +1,205 @@
+model FileAsset {
+  id          String        @id @default(cuid())
+  firmId      String
+  ownerType   String?
+  ownerId     String?
+  kind        FileAssetKind @default(GENERAL)
+  storageKey  String        @unique
+  filename    String
+  contentType String
+  sizeBytes   Int
+  checksum    String?
+  metadata    Json?
+  createdById String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  firm               Firm               @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  createdBy          FirmMember?        @relation("FileAssetCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  exportJobs         ExportJob[]        @relation("ExportJobFile")
+  importJobs         ImportJob[]        @relation("ImportJobFile")
+  documentDeliveries DocumentDelivery[] @relation("DocumentDeliveryFile")
+
+  @@index([firmId, kind, createdAt])
+  @@index([ownerType, ownerId])
+  @@index([createdById])
+}
+
+model ExportJob {
+  id            String         @id @default(cuid())
+  firmId        String
+  reportType    String
+  format        ExportFormat
+  filters       Json?
+  status        AsyncJobStatus @default(PENDING)
+  fileId        String?
+  rowCount      Int?
+  error         String?
+  requestedById String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  completedAt   DateTime?
+
+  firm        Firm        @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  file        FileAsset?  @relation("ExportJobFile", fields: [fileId], references: [id], onDelete: SetNull)
+  requestedBy FirmMember? @relation("ExportJobRequestedBy", fields: [requestedById], references: [id], onDelete: SetNull)
+
+  @@index([firmId, status, createdAt])
+  @@index([fileId])
+  @@index([requestedById])
+}
+
+model ImportJob {
+  id          String         @id @default(cuid())
+  firmId      String
+  type        ImportType
+  status      AsyncJobStatus @default(PENDING)
+  fileId      String?
+  dryRun      Boolean        @default(false)
+  totalRows   Int            @default(0)
+  validRows   Int            @default(0)
+  failedRows  Int            @default(0)
+  error       String?
+  createdById String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  completedAt DateTime?
+
+  firm      Firm             @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  file      FileAsset?       @relation("ImportJobFile", fields: [fileId], references: [id], onDelete: SetNull)
+  createdBy FirmMember?      @relation("ImportJobCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  rowErrors ImportRowError[]
+
+  @@index([firmId, type, status])
+  @@index([fileId])
+  @@index([createdById])
+}
+
+model ImportRowError {
+  id          String   @id @default(cuid())
+  importJobId String
+  rowNumber   Int
+  field       String?
+  message     String
+  rawRow      Json?
+  createdAt   DateTime @default(now())
+
+  importJob ImportJob @relation(fields: [importJobId], references: [id], onDelete: Cascade)
+
+  @@index([importJobId, rowNumber])
+}
+
+model OutboxEvent {
+  id          String       @id @default(cuid())
+  firmId      String?
+  type        String
+  payload     Json
+  status      OutboxStatus @default(PENDING)
+  attempts    Int          @default(0)
+  nextRunAt   DateTime?
+  lockedAt    DateTime?
+  processedAt DateTime?
+  lastError   String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  firm Firm? @relation(fields: [firmId], references: [id], onDelete: SetNull)
+
+  @@index([status, nextRunAt])
+  @@index([firmId, createdAt])
+  @@index([type])
+}
+
+model EmailDelivery {
+  id                String         @id @default(cuid())
+  firmId            String?
+  to                String
+  subject           String
+  template          String?
+  provider          String
+  providerMessageId String?
+  status            DeliveryStatus @default(PENDING)
+  error             String?
+  metadata          Json?
+  sentAt            DateTime?
+  failedAt          DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  firm Firm? @relation(fields: [firmId], references: [id], onDelete: SetNull)
+
+  @@index([firmId, status, createdAt])
+  @@index([providerMessageId])
+  @@index([to])
+}
+
+model DocumentDelivery {
+  id             String                  @id @default(cuid())
+  firmId         String
+  documentType   String
+  documentId     String
+  channel        DocumentDeliveryChannel @default(EMAIL)
+  recipientEmail String?
+  status         DeliveryStatus          @default(PENDING)
+  fileId         String?
+  requestedById  String?
+  error          String?
+  metadata       Json?
+  sentAt         DateTime?
+  failedAt       DateTime?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  firm        Firm        @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  file        FileAsset?  @relation("DocumentDeliveryFile", fields: [fileId], references: [id], onDelete: SetNull)
+  requestedBy FirmMember? @relation("DocumentDeliveryRequestedBy", fields: [requestedById], references: [id], onDelete: SetNull)
+
+  @@index([firmId, documentType, documentId])
+  @@index([firmId, status, createdAt])
+  @@index([fileId])
+  @@index([requestedById])
+}
+
+model DocumentSequence {
+  id           String   @id @default(cuid())
+  firmId       String
+  documentType String
+  sequenceKey  String   @default("global")
+  fiscalYearId String?
+  prefix       String?
+  suffix       String?
+  separator    String   @default("")
+  padding      Int      @default(6)
+  nextNumber   Int      @default(1)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  firm       Firm        @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  fiscalYear FiscalYear? @relation(fields: [fiscalYearId], references: [id], onDelete: SetNull)
+
+  @@unique([firmId, documentType, sequenceKey])
+  @@index([firmId, documentType])
+  @@index([fiscalYearId])
+}
+
+model IdempotencyKey {
+  id           String    @id @default(cuid())
+  firmId       String?
+  userId       String?
+  key          String
+  scope        String
+  requestHash  String
+  statusCode   Int?
+  responseBody Json?
+  lockedUntil  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  firm Firm? @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([scope, key])
+  @@index([firmId, scope])
+  @@index([userId])
+  @@index([lockedUntil])
+}

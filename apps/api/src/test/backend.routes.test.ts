@@ -440,6 +440,7 @@ const paramSamples: Record<string, string> = {
   discountId: "cdiscoun",
   entryId: "centry001",
   entityId: "centity01",
+  fileId: "cfile001",
   fiscalYearId: "cfiscal1",
   firmId: backend.ids.firmId,
   formatId: "cformat1",
@@ -521,6 +522,7 @@ const loadRouteDefinitions = async () => {
     { default: crmRouter },
     { default: discountRouter },
     { default: extraRouter },
+    { default: filesRouter },
     { default: inventoryRouter },
     { default: operationsRouter },
     { default: organizationRouter },
@@ -538,6 +540,7 @@ const loadRouteDefinitions = async () => {
     import("../routes/crm.router"),
     import("../routes/discount.router"),
     import("../routes/extra.router"),
+    import("../routes/files.router"),
     import("../routes/inventory.router"),
     import("../routes/operations.router"),
     import("../routes/organization.router"),
@@ -554,6 +557,7 @@ const loadRouteDefinitions = async () => {
     { prefix: "/api/v1/auth", router: authRouter },
     { prefix: "/api/v1/invitations", router: extraRouter },
     { prefix: "/api/v1/firms", router: organizationRouter },
+    { prefix: "/api/v1/firms", router: filesRouter },
     { prefix: "/api/v1/firms", router: crmRouter },
     { prefix: "/api/v1/firms", router: catalogRouter },
     { prefix: "/api/v1/firms", router: taxRouter },
@@ -644,6 +648,7 @@ describe("backend route contract", () => {
     expect(routeKeys).toContain("POST /api/v1/firms/:firmId/purchases/bills");
     expect(routeKeys).toContain("GET /api/v1/firms/:firmId/reports/audit");
     expect(routeKeys).toContain("GET /api/v1/firms/:firmId/payments");
+    expect(routeKeys).toContain("POST /api/v1/firms/:firmId/files");
     expect(routeKeys).toContain("GET /api/v1/firms/:firmId/roles");
   });
 

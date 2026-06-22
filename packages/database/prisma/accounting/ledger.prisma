@@ -9,8 +9,9 @@ model FiscalYear {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
-  firm           Firm           @relation(fields: [firmId], references: [id], onDelete: Cascade)
-  journalEntries JournalEntry[]
+  firm              Firm               @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  journalEntries    JournalEntry[]
+  documentSequences DocumentSequence[]
 
   @@unique([firmId, name])
   @@index([firmId, startsOn, endsOn])

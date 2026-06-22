@@ -4,6 +4,7 @@ import authRouter from "./auth.router";
 import catalogRouter from "./catalog.router";
 import crmRouter from "./crm.router";
 import discountRouter from "./discount.router";
+import filesRouter from "./files.router";
 import inventoryRouter from "./inventory.router";
 import operationsRouter from "./operations.router";
 import organizationRouter from "./organization.router";
@@ -24,6 +25,7 @@ appRouter.get("/status", (_req, res) => {
 appRouter.use("/auth", authRouter);
 appRouter.use("/invitations", miscellaneousRouter);
 appRouter.use("/firms", organizationRouter);
+appRouter.use("/firms", filesRouter);
 appRouter.use("/firms", crmRouter);
 appRouter.use("/firms", catalogRouter);
 appRouter.use("/firms", taxRouter);
