@@ -33,21 +33,32 @@ export const allocationParamsSchema = z.object({
   allocationId: idSchema,
 });
 
-export const allocationSchema = z
-  .object({
-    salesInvoiceId: idSchema.optional(),
-    purchaseBillId: idSchema.optional(),
-    amount: decimalLikeSchema,
-  })
-  .refine((value) => Boolean(value.salesInvoiceId) !== Boolean(value.purchaseBillId), {
+const allocationObjectSchema = z.object({
+  salesInvoiceId: idSchema.optional(),
+  purchaseBillId: idSchema.optional(),
+  amount: decimalLikeSchema,
+});
+
+export const allocationSchema = allocationObjectSchema.refine(
+  (value) => Boolean(value.salesInvoiceId) !== Boolean(value.purchaseBillId),
+  {
     message: "Allocate to either a sales invoice or a purchase bill",
-  });
+  },
+);
 
 export const createPaymentSchema = z.object({
   partyId: idSchema.nullable().optional(),
   accountId: idSchema,
   direction: z.enum(["IN", "OUT"]),
-  method: z.enum(["CASH", "BANK_TRANSFER", "CARD", "CHEQUE", "UPI", "WALLET", "OTHER"]),
+  method: z.enum([
+    "CASH",
+    "BANK_TRANSFER",
+    "CARD",
+    "CHEQUE",
+    "UPI",
+    "WALLET",
+    "OTHER",
+  ]),
   status: z.enum(["PENDING", "CLEARED", "FAILED", "CANCELLED"]).optional(),
   paymentNo: z.string().trim().min(1).max(80).optional(),
   paidAt: z.coerce.date().optional(),
@@ -60,12 +71,26 @@ export const createPaymentSchema = z.object({
 export const updatePaymentSchema = createPaymentSchema
   .omit({ allocations: true })
   .partial()
-  .refine((value) => Object.keys(value).length > 0, "At least one field is required");
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    "At least one field is required",
+  );
 
-export const updateAllocationSchema = allocationSchema.partial().refine(
-  (value) => Object.keys(value).length > 0,
-  "At least one field is required"
-);
+export const updateAllocationSchema = allocationObjectSchema
+  .partial()
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    "At least one field is required",
+  )
+  .refine(
+    (value) =>
+      value.salesInvoiceId === undefined ||
+      value.purchaseBillId === undefined ||
+      Boolean(value.salesInvoiceId) !== Boolean(value.purchaseBillId),
+    {
+      message: "Allocate to either a sales invoice or a purchase bill",
+    },
+  );
 
 export const bankingAccountSchema = z.object({
   parentId: idSchema.nullable().optional(),

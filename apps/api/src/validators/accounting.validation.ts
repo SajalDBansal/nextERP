@@ -5,23 +5,33 @@ const decimalLikeSchema = z.union([
   z
     .string()
     .trim()
-    .regex(/^-?\d+(\.\d{1,4})?$/, "Must be a decimal value with up to 4 places"),
+    .regex(
+      /^-?\d+(\.\d{1,4})?$/,
+      "Must be a decimal value with up to 4 places",
+    ),
 ]);
 
-const journalLineSchemaBase = z
-  .object({
-    accountId: idSchema,
-    partyId: idSchema.nullable().optional(),
-    description: z.string().trim().max(500).nullable().optional(),
-    debit: decimalLikeSchema.optional(),
-    credit: decimalLikeSchema.optional(),
-  })
-  .refine((value) => Number(value.debit ?? 0) > 0 || Number(value.credit ?? 0) > 0, {
-    message: "Debit or credit is required",
-  })
-  .refine((value) => !(Number(value.debit ?? 0) > 0 && Number(value.credit ?? 0) > 0), {
-    message: "A line cannot have both debit and credit",
-  });
+const journalLineObjectSchema = z.object({
+  accountId: idSchema,
+  partyId: idSchema.nullable().optional(),
+  description: z.string().trim().max(500).nullable().optional(),
+  debit: decimalLikeSchema.optional(),
+  credit: decimalLikeSchema.optional(),
+});
+
+const journalLineSchemaBase = journalLineObjectSchema
+  .refine(
+    (value) => Number(value.debit ?? 0) > 0 || Number(value.credit ?? 0) > 0,
+    {
+      message: "Debit or credit is required",
+    },
+  )
+  .refine(
+    (value) => !(Number(value.debit ?? 0) > 0 && Number(value.credit ?? 0) > 0),
+    {
+      message: "A line cannot have both debit and credit",
+    },
+  );
 
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -61,23 +71,37 @@ export const journalLineParamsSchema = z.object({
   lineId: idSchema,
 });
 
-export const createFiscalYearSchema = z
-  .object({
-    name: z.string().trim().min(1).max(120),
-    startsOn: z.coerce.date(),
-    endsOn: z.coerce.date(),
-  })
-  .refine((value) => value.startsOn <= value.endsOn, {
-    message: "Fiscal year start date must be before end date",
-  });
+const fiscalYearObjectSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  startsOn: z.coerce.date(),
+  endsOn: z.coerce.date(),
+});
 
-export const updateFiscalYearSchema = createFiscalYearSchema.partial().refine(
-  (value) => Object.keys(value).length > 0,
-  "At least one field is required"
+export const createFiscalYearSchema = fiscalYearObjectSchema.refine(
+  (value) => value.startsOn <= value.endsOn,
+  {
+    message: "Fiscal year start date must be before end date",
+  },
 );
 
+export const updateFiscalYearSchema = fiscalYearObjectSchema
+  .partial()
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    "At least one field is required",
+  )
+  .refine(
+    (value) =>
+      !value.startsOn || !value.endsOn || value.startsOn <= value.endsOn,
+    {
+      message: "Fiscal year start date must be before end date",
+    },
+  );
+
 export const accountListQuerySchema = paginationQuerySchema.extend({
-  type: z.enum(["ASSET", "LIABILITY", "EQUITY", "INCOME", "EXPENSE"]).optional(),
+  type: z
+    .enum(["ASSET", "LIABILITY", "EQUITY", "INCOME", "EXPENSE"])
+    .optional(),
   isActive: z
     .enum(["true", "false"])
     .optional()
@@ -94,10 +118,12 @@ export const createAccountSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
-export const updateAccountSchema = createAccountSchema.partial().refine(
-  (value) => Object.keys(value).length > 0,
-  "At least one field is required"
-);
+export const updateAccountSchema = createAccountSchema
+  .partial()
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    "At least one field is required",
+  );
 
 export const updateAccountStatusSchema = z.object({
   isActive: z.boolean(),
@@ -122,14 +148,31 @@ export const createJournalEntrySchema = z.object({
 export const updateJournalEntrySchema = createJournalEntrySchema
   .omit({ lines: true })
   .partial()
-  .refine((value) => Object.keys(value).length > 0, "At least one field is required");
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    "At least one field is required",
+  );
 
 export const createJournalLineSchema = journalLineSchemaBase;
 
-export const updateJournalLineSchema = journalLineSchemaBase.partial().refine(
-  (value) => Object.keys(value).length > 0,
-  "At least one field is required"
-);
+export const updateJournalLineSchema = journalLineObjectSchema
+  .partial()
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    "At least one field is required",
+  )
+  .refine(
+    (value) => Number(value.debit ?? 0) > 0 || Number(value.credit ?? 0) > 0,
+    {
+      message: "Debit or credit is required",
+    },
+  )
+  .refine(
+    (value) => !(Number(value.debit ?? 0) > 0 && Number(value.credit ?? 0) > 0),
+    {
+      message: "A line cannot have both debit and credit",
+    },
+  );
 
 export const replaceJournalLinesSchema = z.object({
   lines: z.array(journalLineSchemaBase).min(2).max(200),
